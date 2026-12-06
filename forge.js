@@ -1,6 +1,7 @@
 'use strict'
 
 const trackerKey = 'forge-class-tracker-v1'
+const newId = () => globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random().toString(36).slice(2)
 const today = () => demoDate(0)
 const initialTracker = () => ({ plan: null, logs: {}, waterGoal: 64 })
 let tracker = initialTracker()
@@ -190,7 +191,7 @@ function renderLog(key) {
       else delete row.photo
       if (key === 'progress' && !row.weight && !row.notes.trim() && !row.photo) throw new Error('Add a weight, a note, or a photo.')
       if (key === 'training-log' && !row.sets && !row.reps && !row.minutes) throw new Error('Enter sets, repetitions, or minutes for this workout.')
-      row.id = globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random()
+      row.id = newId()
       tracker.logs[key] = [row, ...entries(key)]
       storeTracker('Entry saved.')
       renderLog(key)
@@ -213,7 +214,7 @@ function renderLog(key) {
       const button = element('button', '+' + ounces + ' fl oz', quick)
       button.className = 'secondary'
       button.onclick = () => {
-        tracker.logs.water = [{ date: today(), ounces, id: globalThis.crypto.randomUUID() }, ...entries('water')]
+        tracker.logs.water = [{ date: today(), ounces, id: newId() }, ...entries('water')]
         storeTracker('Water logged.')
         renderLog(key)
       }
