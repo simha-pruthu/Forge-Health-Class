@@ -328,7 +328,7 @@ function renderPlanner() {
   const form = element('form', '', host)
   const fields = element('div', '', form)
   fields.className = 'entry-fields'
-  control(fields, ['weeks', 'Plan length (weeks)', ['2', '4', '6', '8', '10', '12', '16', '21']]).value = tracker.plan?.weeks || '21'
+  control(fields, ['weeks', 'Plan length (weeks)', ['2', '4', '6', '8', '10', '12', '16', '21']]).value = tracker.plan?.weeks || '8'
   control(fields, ['template', 'Starting template', [...Object.keys(templates), 'Custom']]).value = tracker.plan?.template || 'Balanced'
   control(fields, ['start', 'Start date', 'date', { required: true }]).value = tracker.plan?.start || today()
   element('button', tracker.plan ? 'Update plan' : 'Create plan', form)

@@ -18,6 +18,6 @@ The app processes files locally and saves its supported measurements and goals i
 
 ## Training and logs
 
-Use the top navigation to switch between Dashboard, Training, Meals, Cardio, PRs, Water, Metrics, and Progress. Training has balanced, strength, cardio, and fully custom templates for 2, 4, 6, 8, 10, 12, or 16 weeks. Each plan repeats its editable weekly schedule from the selected start date. Use **Customize this week only** to make an exception for any week. Workout logs record completed sets, reps, or minutes separately.
+Use the top navigation to switch between Dashboard, Training, Meals, Cardio, PRs, Water, Metrics, and Progress. Training has the Original Forge 21-week progression, Balanced, Strength focus, and Cardio focus templates, plus a fully custom option, for plans of 2, 4, 6, 8, 10, 12, 16, or 21 weeks (new plans default to 8 weeks on the Balanced template). Each plan repeats its editable weekly schedule from the selected start date. Use **Customize this week only** to make an exception for any week. Workout logs record completed sets, reps, or minutes separately.
 
 Meals, cardio, PRs, water, and progress entries are saved in this browser. Progress photos accept JPEG, PNG, and WebP up to 1 MB. Clear saved data on the Metrics page to reset the dashboard, plan, trackers, and photos.
