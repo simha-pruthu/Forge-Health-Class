@@ -3,7 +3,10 @@
 Static site: `index.html`, `app.js` (imports, metrics, goal, exercise library), `forge.js` (routing, trackers, planner), `theme.js`, `style.css`. No build step, no backend. Data lives in `localStorage` under `forge-health-class-v1` (metrics/goal) and `forge-class-tracker-v1` (plan/logs/photos).
 
 ## Rules
-- Keep it a static site that runs on GitHub Pages. No frameworks, no bundler, no npm dependencies in the app.
+- Forge v2 build (see `PLAN.md`, follow it phase by phase, one phase per session):
+  - **Stack** (PLAN.md §1): Next.js (App Router) + TypeScript, Tailwind + shadcn/ui, Motion/Magic UI/NumberFlow/Sonner/cmdk/Vaul/Lucide/canvas-confetti, shadcn charts (Recharts), `react-activity-calendar`, `body-muscles`. Supabase Auth (Google + GitHub + guest) and Postgres with RLS. OpenAI called only from server route handlers. Hosted on Vercel. Health connectors are demo-mode plus real file imports (Apple Health XML, WHOOP/Strava CSV).
+  - **Non-negotiables** (PLAN.md §2): secrets only in `.env.local`/Vercel env, never committed, never used client-side; RLS (`user_id = auth.uid()`) on every table; every AI health answer cites its numbers and shows "Not medical advice"; port the existing parsing logic into `lib/parsers/*.ts` as pure, unit-tested functions with matching behavior; keep the old static app live at `/legacy`; mobile-first (390px), one primary action per screen.
+  - **Design** (PLAN.md §4): dark-first (`#0A0A0B` background, `#111214` cards, `#1F2125` borders, 16px radius), one accent Forge green `#22C55E` plus recovery semantics (green/amber/red), Geist Sans/Mono, bento-grid layout, subtle stagger/scale motion respecting `prefers-reduced-motion`, skeleton loaders (not spinners), Sonner toasts auto-hiding at 4s, empty states that always show a next action.
 - Keep vanilla JS style: `'use strict'`, `element()` / `$()` helpers, `textContent` only (never `innerHTML` with user data).
 - Keep existing saved data working: migrate old localStorage data, never silently drop it.
 - One bug per commit, message `fix(#N): ...`.
