@@ -1,7 +1,14 @@
 tests/shots/
 tests/results.json
+tests/__pycache__/
 
 # Forge v2 (Next.js)
 .env.local
+.env*.local
 node_modules/
 .next/
+out/
+build/
+*.tsbuildinfo
+next-env.d.ts
+.vercel
