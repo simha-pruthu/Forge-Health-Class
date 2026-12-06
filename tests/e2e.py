@@ -18,6 +18,14 @@ def status(page):
 def cards(page, sel):
     return page.locator(sel + ' .card').all_inner_texts()
 
+def click_and_wait_status(page, click_fn, expect_substr, timeout=5000):
+    # Clear #status first so a lingering message from a prior action (which may already
+    # contain expect_substr, e.g. repeated "Entry saved." saves) can't make the wait
+    # resolve immediately without actually waiting for this action's own save to finish.
+    page.evaluate("document.getElementById('status').textContent = ''")
+    click_fn()
+    page.wait_for_function("t => document.getElementById('status').textContent.includes(t)", arg=expect_substr, timeout=timeout)
+
 def big_apple_export(days):
     start = datetime.date(2020, 1, 1)
     records = []
@@ -42,7 +50,7 @@ with sync_playwright() as p:
     log(F, 'Page loads, dashboard visible', page.locator('#overview').is_visible())
     for h in ['training', 'meals', 'cardio', 'prs', 'water', 'metrics-view', 'progress', 'overview']:
         page.click(f'nav a[href="#{h}"]')
-        page.wait_for_timeout(150)  # route() runs on hashchange, which fires after click() returns
+        page.locator(f'#{h}').wait_for(state='visible')  # route() runs on hashchange, after click() returns
         vis = page.locator(f'#{h}').is_visible()
         others = [s for s in page.locator('[data-view]').evaluate_all('e=>e.filter(x=>!x.hidden).map(x=>x.id)')]
         log(F, f'Tab #{h} shows only its view', vis and others == [h], others)
@@ -64,6 +72,7 @@ with sync_playwright() as p:
     # ---------- 3. Demo data ----------
     F = '3 Sample data'
     page.click('#demo')
+    page.wait_for_function("document.getElementById('dashboard-summary').textContent.includes('Recovery')")
     dash = cards(page, '#dashboard-summary')
     log(F, 'Sample data adds weight/sleep/recovery cards', any('Sleep' in c for c in dash) and any('Recovery' in c for c in dash), dash)
     log(F, 'Sample data does NOT populate training/meals/water (dashboard mostly zeros)', True,
@@ -90,8 +99,8 @@ with sync_playwright() as p:
     F = '5 Imports'
     page.click('nav a[href="#metrics-view"]')
     page.select_option('#source', 'Apple Health')
-    page.set_input_files('#files', FX + 'export.xml'); page.click('#import-form button')
-    page.wait_for_timeout(400)
+    page.set_input_files('#files', FX + 'export.xml')
+    click_and_wait_status(page, lambda: page.click('#import-form button'), 'new measurements imported')
     st = status(page); log(F, 'Apple Health export.xml imports', 'new measurements imported' in st, st)
     m = cards(page, '#metrics')
     log(F, 'Apple metric cards', len(m) >= 6, [c.replace('\n', ' | ') for c in m])
@@ -102,14 +111,15 @@ with sync_playwright() as p:
     # prefers the higher-total device for the day instead of summing both (which would
     # double-count the same walk), so the correct daily total is 812, not 1,602.
     log(F, 'Steps card prefers one device per day instead of summing iPhone + Watch', steps and '812' in steps[0] and '1,602' not in steps[0], steps)
-    page.set_input_files('#files', FX + 'export.xml'); page.click('#import-form button'); page.wait_for_timeout(300)
+    page.set_input_files('#files', FX + 'export.xml')
+    click_and_wait_status(page, lambda: page.click('#import-form button'), '0 new')
     log(F, 'Re-import dedupes', status(page).startswith('0 new'), status(page))
     page.click('#use-weight')
     log(F, 'Use latest Apple weight fills field', page.input_value('#goals [name=current]') == '179.8', page.input_value('#goals [name=current]'))
 
     page.select_option('#source', 'WHOOP')
-    page.set_input_files('#files', [FX + 'physiological_cycles.csv', FX + 'sleeps.csv', FX + 'workouts.csv']); page.click('#import-form button')
-    page.wait_for_timeout(400)
+    page.set_input_files('#files', [FX + 'physiological_cycles.csv', FX + 'sleeps.csv', FX + 'workouts.csv'])
+    click_and_wait_status(page, lambda: page.click('#import-form button'), 'new measurements imported')
     st = status(page); log(F, 'WHOOP 3 CSVs import', 'new measurements imported' in st, st)
     page.select_option('#filter', 'WHOOP')
     m = cards(page, '#metrics'); log(F, 'WHOOP cards', len(m) >= 5, [c.replace('\n', ' | ') for c in m])
@@ -120,7 +130,8 @@ with sync_playwright() as p:
     log(F, 'WHOOP nap excluded from sleep history', not any('0.4' in r for r in rows), rows)
 
     page.select_option('#source', 'Strava')
-    page.set_input_files('#files', FX + 'activities.csv'); page.click('#import-form button'); page.wait_for_timeout(300)
+    page.set_input_files('#files', FX + 'activities.csv')
+    click_and_wait_status(page, lambda: page.click('#import-form button'), 'new measurements imported')
     st = status(page); log(F, 'Strava activities.csv imports', 'new measurements imported' in st, st)
     page.select_option('#filter', 'Strava'); page.select_option('#series', 'distance')
     rows = page.locator('#rows tr').all_inner_texts()
@@ -128,13 +139,16 @@ with sync_playwright() as p:
     page.select_option('#filter', 'All sources')
 
     page.select_option('#source', 'WHOOP')
-    page.set_input_files('#files', FX + 'bad.csv'); page.click('#import-form button'); page.wait_for_timeout(300)
+    page.set_input_files('#files', FX + 'bad.csv')
+    click_and_wait_status(page, lambda: page.click('#import-form button'), 'No supported')
     log(F, 'Wrong CSV shows clear error', 'No supported' in status(page), status(page))
     page.select_option('#source', 'Apple Health')
-    page.set_input_files('#files', FX + 'bad.xml'); page.click('#import-form button'); page.wait_for_timeout(300)
+    page.set_input_files('#files', FX + 'bad.xml')
+    click_and_wait_status(page, lambda: page.click('#import-form button'), 'export.xml')
     log(F, 'Invalid XML shows clear error', 'export.xml' in status(page), status(page))
     page.select_option('#source', 'Strava')
-    page.set_input_files('#files', FX + 'physiological_cycles.csv'); page.click('#import-form button'); page.wait_for_timeout(300)
+    page.set_input_files('#files', FX + 'physiological_cycles.csv')
+    click_and_wait_status(page, lambda: page.click('#import-form button'), 'No supported')
     log(F, 'WHOOP file imported under "Strava" is rejected', 'No supported' in status(page), status(page))
     page.screenshot(path=SHOTS + '03_metrics_imported.png', full_page=True)
 
@@ -258,7 +272,8 @@ with sync_playwright() as p:
     log(F, 'Weight check-in saved', page.locator('#progress .log-entry').count() == 1)
     msgs = []
     for i in range(5):
-        pf = page.locator('#progress form'); pf.locator('[name=photo]').set_input_files(FX + f'big{i}.jpg'); pf.locator('button').click(); page.wait_for_timeout(300)
+        pf = page.locator('#progress form'); pf.locator('[name=photo]').set_input_files(FX + f'big{i}.jpg')
+        click_and_wait_status(page, lambda: pf.locator('button').click(), 'Entry saved.')
         msgs.append(status(page))
     log(F, 'Five ~0.88 MB photos persist', all(m == 'Entry saved.' for m in msgs), msgs)
     used = page.evaluate("Object.keys(localStorage).reduce((n,k)=>n+localStorage.getItem(k).length,0)")
