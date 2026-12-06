@@ -134,8 +134,8 @@ function dashboard() {
   const totals = [
     ['Training', tracker.plan ? tracker.plan.weeks + '-week plan' : 'Build a plan', '#training'],
     ['Exercises logged this week', String(trainingCount), '#training'],
-    ['Meals today', totalFor('meals', 'calories') + ' kcal logged', '#meals'],
-    ['Cardio today', totalFor('cardio', 'minutes') + ' min logged', '#cardio'],
+    ['Meals today', format(totalFor('meals', 'calories')) + ' kcal logged', '#meals'],
+    ['Cardio today', format(totalFor('cardio', 'minutes')) + ' min logged', '#cardio'],
     ['Personal records', String(new Set(entries('prs').map((row) => row.exercise)).size) + ' exercises', '#prs'],
     ['Water today', format(totalFor('water', 'ounces')) + ' / ' + tracker.waterGoal + ' fl oz', '#water'],
     ['Weight goal', state.goal ? format(fromKg(state.goal.current)) + ' → ' + format(fromKg(state.goal.target)) + ' ' + unit.value : 'Set a weight goal', '#metrics-view'],
@@ -238,7 +238,7 @@ function renderLog(key) {
   }
   if (key === 'meals') {
     const summary = panel(host, 'Today’s totals')
-    element('p', totalFor(key, 'calories') + ' kcal · ' + format(totalFor(key, 'protein')) + ' g protein · ' +
+    element('p', format(totalFor(key, 'calories')) + ' kcal · ' + format(totalFor(key, 'protein')) + ' g protein · ' +
       format(totalFor(key, 'carbs')) + ' g carbs · ' + format(totalFor(key, 'fat')) + ' g fat', summary)
   }
   const history = config.subtitle ? panel(host, 'History') : element('div', '', host)
