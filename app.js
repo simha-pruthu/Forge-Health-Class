@@ -74,7 +74,8 @@ const units = {
   steps: 'steps', heart: 'bpm', resting: 'bpm', hrv: 'ms', recovery: '%', strain: '',
   sleep: 'hr', distance: 'km', activity: 'min', energy: 'kcal'
 }
-const sumKinds = new Set(['steps', 'distance', 'activity', 'energy', 'sleep'])
+const sumKinds = new Set(['steps', 'distance', 'activity', 'energy'])
+const replaceKinds = new Set(['sleep'])
 let state = { goal: null, metrics: [], demo: false }
 let legacyMetrics = []
 try {
@@ -102,6 +103,12 @@ function mergeMetrics(existing, rawRecords) {
   for (const record of rawRecords) {
     const id = record.source + '|' + record.kind + '|' + record.date
     const current = byId.get(id)
+    if (replaceKinds.has(record.kind)) {
+      if (current && record.value <= current.value) continue
+      added++
+      byId.set(id, { id, source: record.source, kind: record.kind, date: record.date, time: Math.max(current?.time || 0, record.time), value: record.value })
+      continue
+    }
     const print = record.time + '_' + record.value
     const fingerprints = current?.fingerprints || []
     if (fingerprints.includes(print)) continue
@@ -159,6 +166,29 @@ const appleTypes = {
   BodyMass: 'weight', StepCount: 'steps', HeartRate: 'heart',
   RestingHeartRate: 'resting', HeartRateVariabilitySDNN: 'hrv', ActiveEnergyBurned: 'energy'
 }
+function mergeNights(segments) {
+  const sorted = [...segments].sort((a, b) => a.start - b.start)
+  const nights = []
+  for (const segment of sorted) {
+    const night = nights[nights.length - 1]
+    if (night && segment.start - night.end <= 12 * 3600000) {
+      night.segments.push(segment)
+      night.end = Math.max(night.end, segment.end)
+    } else {
+      nights.push({ end: segment.end, segments: [segment] })
+    }
+  }
+  return nights.map((night) => {
+    let covered = 0, cursor = -Infinity, endDate = night.segments[0].endDate, latestEnd = -Infinity
+    for (const segment of night.segments) {
+      const start = Math.max(segment.start, cursor)
+      if (segment.end > start) covered += segment.end - start
+      cursor = Math.max(cursor, segment.end)
+      if (segment.end > latestEnd) { latestEnd = segment.end; endDate = segment.endDate }
+    }
+    return { endDate, hours: covered / 3600000 }
+  })
+}
 function apple(text) {
   const xml = new DOMParser().parseFromString(text, 'application/xml')
   if (xml.querySelector('parsererror') || xml.documentElement.nodeName !== 'HealthData') {
@@ -166,6 +196,7 @@ function apple(text) {
   }
   const source = 'Apple Health'
   const result = []
+  const sleepSegments = []
   for (const record of xml.querySelectorAll('Record, Workout')) {
     const get = (key) => record.getAttribute(key)
     const unit = get('unit')
@@ -174,15 +205,17 @@ function apple(text) {
     if (record.nodeName === 'Workout') {
       const durationFactor = { min: 1, s: 1 / 60, hr: 60, h: 60 }[get('durationUnit')]
       const distance = record.querySelector('WorkoutStatistics[type^="HKQuantityTypeIdentifierDistance"]')
-      const distanceUnit = get('totalDistanceUnit') || distance?.getAttribute('unit')
-      const distanceFactor = { mi: 1.609344, km: 1, m: .001 }[distanceUnit]
+      const distUnit = get('totalDistanceUnit') || distance?.getAttribute('unit')
+      const distanceFactor = { mi: 1.609344, km: 1, m: .001 }[distUnit]
       result.push(metric(source, 'activity', date, number(get('duration')) * durationFactor, detail))
       result.push(metric(source, 'distance', date, number(get('totalDistance') ?? distance?.getAttribute('sum')) * distanceFactor, detail))
       continue
     }
     const type = get('type')?.replace(/^HK(?:Quantity|Category)TypeIdentifier/, '')
     if (type === 'SleepAnalysis' && /^HKCategoryValueSleepAnalysisAsleep(?:Core|Deep|REM|Unspecified)?$/.test(get('value'))) {
-      result.push(metric(source, 'sleep', date, (parseTime(get('endDate')) - parseTime(date)) / 3600000, detail))
+      const start = parseTime(date)
+      const end = parseTime(get('endDate'))
+      if (Number.isFinite(start) && Number.isFinite(end) && end > start) sleepSegments.push({ start, end, endDate: get('endDate') })
       continue
     }
     const kind = appleTypes[type]
@@ -193,6 +226,9 @@ function apple(text) {
       hrv: { ms: 1, s: 1000 }, energy: { kcal: 1, Cal: 1, kJ: 1 / 4.184 }
     }
     result.push(metric(source, kind, date, number(get('value')) * factors[kind][unit], detail))
+  }
+  for (const night of mergeNights(sleepSegments)) {
+    result.push(metric(source, 'sleep', night.endDate, night.hours))
   }
   return result.filter(Boolean)
 }
