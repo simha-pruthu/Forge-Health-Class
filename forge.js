@@ -1,6 +1,7 @@
 'use strict'
 
 const trackerKey = 'forge-class-tracker-v1'
+const newId = () => globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random().toString(36).slice(2)
 const today = () => demoDate(0)
 const initialTracker = () => ({ plan: null, logs: {}, waterGoal: 64 })
 let tracker = initialTracker()
@@ -15,7 +16,7 @@ function storeTracker(message) {
   } catch {
     message += ' Browser storage is full or unavailable. This change is available for this session.'
   }
-  $('status').textContent = message
+  setStatus(message)
   dashboard()
 }
 
@@ -33,17 +34,19 @@ function route() {
 }
 window.addEventListener('hashchange', route)
 
-function control(form, config) {
+function control(form, config, value) {
   const [name, label, type, options] = config
   const wrapper = element('label', label, form)
   const field = element(Array.isArray(type) ? 'select' : 'input', '', wrapper)
   field.name = name
   if (Array.isArray(type)) {
-    for (const value of type) element('option', value, field).value = value
+    const choices = value != null && value !== '' && !type.includes(value) ? [...type, value] : type
+    for (const choice of choices) element('option', choice, field).value = choice
   } else {
     field.type = type
   }
   Object.assign(field, options)
+  if (value != null) field.value = value
   return field
 }
 
@@ -70,58 +73,66 @@ function video(parent, exercise) {
 }
 
 const movements = Object.values(exercises).flat()
-const logDate = ['date', 'Date', 'date', { required: true }]
+const logDate = ['date', 'Date', 'date', { required: true, max: today() }]
 const textField = (name, label, required = false) => [name, label, 'text', { required, maxLength: 180 }]
 const amount = (name, label, step = 1, required = false, min = 0) =>
   [name, label, 'number', { min, step, required }]
 const definitions = {
   'training-log': {
-    title: 'Workout log', fields: [logDate, ['exercise', 'Exercise', movements], amount('sets', 'Sets', 1, false, 1),
-      amount('reps', 'Reps per set', 1, false, 1), amount('weight', 'Load (lb)', .1), amount('minutes', 'Minutes', .1)],
+    title: 'Workout log',
+    fields: () => [logDate, ['exercise', 'Exercise', movements], amount('sets', 'Sets', 1, false, 1),
+      amount('reps', 'Reps per set', 1, false, 1), amount('weight', 'Load (' + weightUnit.value + ')', .1), amount('minutes', 'Minutes', .1)],
     label: (row) => row.exercise,
-    detail: (row) => [row.sets && row.sets + ' sets', row.reps && row.reps + ' reps', row.weight && row.weight + ' lb', row.minutes && row.minutes + ' min'].filter(Boolean).join(' · '),
-    exercise: true
+    detail: (row) => [row.sets && row.sets + ' sets', row.reps && row.reps + ' reps',
+      row.weight && format(fromKg(Number(row.weight))) + ' ' + weightUnit.value, row.minutes && row.minutes + ' min'].filter(Boolean).join(' · '),
+    exercise: true,
+    weightField: 'weight'
   },
   meals: {
     title: 'Meals', subtitle: 'Record meals and keep a daily nutrition log.',
-    fields: [logDate, textField('meal', 'Meal or food', true), ['type', 'Meal type', ['Breakfast', 'Lunch', 'Dinner', 'Snack']],
+    fields: () => [logDate, textField('meal', 'Meal or food', true), ['type', 'Meal type', ['Breakfast', 'Lunch', 'Dinner', 'Snack']],
       amount('calories', 'Calories (kcal)'), amount('protein', 'Protein (g)', .1), amount('carbs', 'Carbs (g)', .1), amount('fat', 'Fat (g)', .1)],
     label: (row) => row.meal,
     detail: (row) => [row.type, row.calories && row.calories + ' kcal', row.protein && row.protein + ' g protein', row.carbs && row.carbs + ' g carbs', row.fat && row.fat + ' g fat'].filter(Boolean).join(' · ')
   },
   cardio: {
     title: 'Cardio', subtitle: 'Track workouts by time, distance, and average heart rate.',
-    fields: [logDate, ['activity', 'Activity', ['Run', 'Walk', 'Cycle', 'Row', 'Swim', 'Elliptical', 'Other']],
-      amount('minutes', 'Minutes', .1, true, .1), amount('distance', 'Distance (km)', .01), amount('heart', 'Average heart rate (bpm)', 1, false, 1), textField('notes', 'Notes')],
+    fields: () => [logDate, ['activity', 'Activity', ['Run', 'Walk', 'Cycle', 'Row', 'Swim', 'Elliptical', 'Other']],
+      amount('minutes', 'Minutes', .1, true, .1), amount('distance', 'Distance (' + distanceUnit.value + ')', .01), amount('heart', 'Average heart rate (bpm)', 1, false, 1), textField('notes', 'Notes')],
     label: (row) => row.activity,
-    detail: (row) => [row.minutes + ' min', row.distance && row.distance + ' km', row.heart && row.heart + ' bpm', Number(row.distance) > 0 && pace(row), row.notes].filter(Boolean).join(' · ')
+    detail: (row) => [row.minutes + ' min', row.distance && format(fromKm(Number(row.distance))) + ' ' + distanceUnit.value,
+      row.heart && row.heart + ' bpm', Number(row.distance) > 0 && pace(row), row.notes].filter(Boolean).join(' · '),
+    distanceField: 'distance'
   },
   prs: {
     title: 'Personal records', subtitle: 'Log lifting milestones and see your heaviest recorded lift for each exercise.',
-    fields: [logDate, ['exercise', 'Exercise', movements], amount('weight', 'Load (lb)', .1, true, .1), amount('reps', 'Reps', 1, true, 1)],
+    fields: () => [logDate, ['exercise', 'Exercise', movements], amount('weight', 'Load (' + weightUnit.value + ')', .1, true, .1), amount('reps', 'Reps', 1, true, 1)],
     label: (row) => row.exercise,
-    detail: (row) => row.weight + ' lb × ' + row.reps,
-    exercise: true
+    detail: (row) => format(fromKg(Number(row.weight))) + ' ' + weightUnit.value + ' × ' + row.reps,
+    exercise: true,
+    weightField: 'weight'
   },
   water: {
     title: 'Water', subtitle: 'Track your water intake against a daily goal.',
-    fields: [logDate, amount('ounces', 'Water (fl oz)', .1, true, .1)],
+    fields: () => [logDate, amount('ounces', 'Water (fl oz)', .1, true, .1)],
     label: (row) => row.ounces + ' fl oz'
   },
   progress: {
     title: 'Progress', subtitle: 'Save dated check-ins with weight, notes, or a progress photo.',
-    fields: [logDate, amount('weight', 'Weight (lb)', .1, false, .1), textField('notes', 'Notes'),
+    fields: () => [logDate, amount('weight', 'Weight (' + weightUnit.value + ')', .1, false, .1), textField('notes', 'Notes'),
       ['photo', 'Photo', 'file', { accept: 'image/jpeg,image/png,image/webp' }]],
-    label: (row) => row.weight ? row.weight + ' lb' : 'Check-in',
-    detail: (row) => row.notes
+    label: (row) => row.weight ? format(fromKg(Number(row.weight))) + ' ' + weightUnit.value : 'Check-in',
+    detail: (row) => row.notes,
+    weightField: 'weight'
   }
 }
 const entries = (key) => tracker.logs[key] || []
 const totalFor = (key, field) => entries(key).filter((row) => row.date === today()).reduce((total, row) => total + Number(row[field] || 0), 0)
 
 function pace(row) {
-  const seconds = Math.round(Number(row.minutes) * 60 / Number(row.distance))
-  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') + ' / km'
+  const distance = fromKm(Number(row.distance))
+  const seconds = Math.round(Number(row.minutes) * 60 / distance)
+  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') + ' / ' + distanceUnit.value
 }
 
 function dashboard() {
@@ -132,11 +143,11 @@ function dashboard() {
   const totals = [
     ['Training', tracker.plan ? tracker.plan.weeks + '-week plan' : 'Build a plan', '#training'],
     ['Exercises logged this week', String(trainingCount), '#training'],
-    ['Meals today', totalFor('meals', 'calories') + ' kcal logged', '#meals'],
-    ['Cardio today', totalFor('cardio', 'minutes') + ' min logged', '#cardio'],
+    ['Meals today', format(totalFor('meals', 'calories')) + ' kcal logged', '#meals'],
+    ['Cardio today', format(totalFor('cardio', 'minutes')) + ' min logged', '#cardio'],
     ['Personal records', String(new Set(entries('prs').map((row) => row.exercise)).size) + ' exercises', '#prs'],
     ['Water today', format(totalFor('water', 'ounces')) + ' / ' + tracker.waterGoal + ' fl oz', '#water'],
-    ['Weight goal', state.goal ? format(fromKg(state.goal.current)) + ' → ' + format(fromKg(state.goal.target)) + ' ' + unit.value : 'Set a weight goal', '#metrics-view'],
+    ['Weight goal', state.goal ? format(fromKg(state.goal.current)) + ' → ' + format(fromKg(state.goal.target)) + ' ' + weightUnit.value : 'Set a weight goal', '#metrics-view'],
     ['Progress', entries('progress').length + ' check-ins', '#progress']
   ]
   const latest = sorted()
@@ -153,17 +164,30 @@ function dashboard() {
   }
 }
 
-function imageData(file) {
+function downscaleBlob(blob) {
+  return new Promise((resolve, reject) => {
+    const image = new Image()
+    const url = URL.createObjectURL(blob)
+    image.onload = () => {
+      const scale = Math.min(1, 800 / Math.max(image.width, image.height))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.round(image.width * scale) || 1
+      canvas.height = Math.round(image.height * scale) || 1
+      canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height)
+      URL.revokeObjectURL(url)
+      canvas.toBlob((result) => result ? resolve(result) : reject(new Error('The photo could not be read.')), 'image/jpeg', 0.7)
+    }
+    image.onerror = () => { URL.revokeObjectURL(url); reject(new Error('The photo could not be read.')) }
+    image.src = url
+  })
+}
+function downscalePhoto(file) {
   if (!/^(image\/jpeg|image\/png|image\/webp)$/.test(file.type) || file.size > 1024 * 1024) {
     return Promise.reject(new Error('Choose a JPEG, PNG, or WebP photo up to 1 MB.'))
   }
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(reader.result)
-    reader.onerror = () => reject(new Error('The photo could not be read.'))
-    reader.readAsDataURL(file)
-  })
+  return downscaleBlob(file)
 }
+const photoUrls = {}
 
 function renderLog(key) {
   const config = definitions[key]
@@ -175,7 +199,7 @@ function renderLog(key) {
   const form = element('form', '', editor)
   const inputs = element('div', '', form)
   inputs.className = 'entry-fields'
-  for (const field of config.fields) control(inputs, field)
+  for (const field of config.fields()) control(inputs, field)
   form.elements.date.value = today()
   element('button', 'Save entry', form)
   form.addEventListener('submit', async (event) => {
@@ -184,16 +208,28 @@ function renderLog(key) {
     button.disabled = true
     const row = Object.fromEntries(new FormData(form))
     try {
-      if (row.photo?.size) row.photo = await imageData(row.photo)
-      else delete row.photo
-      if (key === 'progress' && !row.weight && !row.notes.trim() && !row.photo) throw new Error('Add a weight, a note, or a photo.')
+      if (config.weightField && row[config.weightField]) row[config.weightField] = String(asKg(Number(row[config.weightField])))
+      if (config.distanceField && row[config.distanceField]) row[config.distanceField] = String(asKm(Number(row[config.distanceField])))
+      let photo = null
+      if (row.photo?.size) photo = await downscalePhoto(row.photo)
+      delete row.photo
+      if (key === 'progress' && !row.weight && !row.notes.trim() && !photo) throw new Error('Add a weight, a note, or a photo.')
       if (key === 'training-log' && !row.sets && !row.reps && !row.minutes) throw new Error('Enter sets, repetitions, or minutes for this workout.')
-      row.id = globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random()
+      row.id = newId()
+      let photoWarning = ''
+      if (photo) {
+        try {
+          await idbPut('photos', { id: row.id, blob: photo })
+          row.photo = true
+        } catch {
+          photoWarning = ' The photo could not be saved; the rest of this entry was saved.'
+        }
+      }
       tracker.logs[key] = [row, ...entries(key)]
-      storeTracker('Entry saved.')
+      storeTracker('Entry saved.' + photoWarning)
       renderLog(key)
     } catch (error) {
-      $('status').textContent = error.message
+      setStatus(error.message)
     } finally {
       button.disabled = false
     }
@@ -211,7 +247,7 @@ function renderLog(key) {
       const button = element('button', '+' + ounces + ' fl oz', quick)
       button.className = 'secondary'
       button.onclick = () => {
-        tracker.logs.water = [{ date: today(), ounces, id: globalThis.crypto.randomUUID() }, ...entries('water')]
+        tracker.logs.water = [{ date: today(), ounces, id: newId() }, ...entries('water')]
         storeTracker('Water logged.')
         renderLog(key)
       }
@@ -236,7 +272,7 @@ function renderLog(key) {
   }
   if (key === 'meals') {
     const summary = panel(host, 'Today’s totals')
-    element('p', totalFor(key, 'calories') + ' kcal · ' + format(totalFor(key, 'protein')) + ' g protein · ' +
+    element('p', format(totalFor(key, 'calories')) + ' kcal · ' + format(totalFor(key, 'protein')) + ' g protein · ' +
       format(totalFor(key, 'carbs')) + ' g carbs · ' + format(totalFor(key, 'fat')) + ' g fat', summary)
   }
   const history = config.subtitle ? panel(host, 'History') : element('div', '', host)
@@ -257,16 +293,26 @@ function renderLog(key) {
     element('small', [row.date, config.detail?.(row), best.get(row.exercise) === row ? 'Best lift' : ''].filter(Boolean).join(' · '), info)
     if (row.photo) {
       const photo = element('img', '', info)
-      photo.src = row.photo
       photo.alt = 'Progress check-in from ' + row.date
       photo.loading = 'lazy'
+      if (typeof row.photo === 'string') {
+        photo.src = row.photo
+      } else {
+        idbGet('photos', row.id).then((record) => {
+          if (!record?.blob) return
+          URL.revokeObjectURL(photoUrls[row.id])
+          photoUrls[row.id] = URL.createObjectURL(record.blob)
+          photo.src = photoUrls[row.id]
+        })
+      }
     }
     if (config.exercise) video(info, row.exercise)
     const remove = element('button', 'Delete', card)
     remove.className = 'secondary'
-    remove.onclick = () => {
+    remove.onclick = async () => {
       if (!confirm('Delete this entry?')) return
       tracker.logs[key] = entries(key).filter((entry) => entry.id !== row.id)
+      if (row.photo) { try { await idbDelete('photos', row.id) } catch {} }
       storeTracker('Entry deleted.')
       renderLog(key)
     }
@@ -325,7 +371,7 @@ function renderPlanner() {
   const form = element('form', '', host)
   const fields = element('div', '', form)
   fields.className = 'entry-fields'
-  control(fields, ['weeks', 'Plan length (weeks)', ['2', '4', '6', '8', '10', '12', '16', '21']]).value = tracker.plan?.weeks || '21'
+  control(fields, ['weeks', 'Plan length (weeks)', ['2', '4', '6', '8', '10', '12', '16', '21']]).value = tracker.plan?.weeks || '8'
   control(fields, ['template', 'Starting template', [...Object.keys(templates), 'Custom']]).value = tracker.plan?.template || 'Balanced'
   control(fields, ['start', 'Start date', 'date', { required: true }]).value = tracker.plan?.start || today()
   element('button', tracker.plan ? 'Update plan' : 'Create plan', form)
@@ -341,7 +387,10 @@ function renderPlanner() {
     const phases = template === 'Original Forge · 21 weeks'
       ? Object.fromEntries(Array.from({ length: Number(weeks) }, (_, index) => [index + 1, phase(index + 1)]))
       : reset ? {} : tracker.plan?.phases || {}
-    tracker.plan = { weeks, template, start, sessions, phases, overrides: reset ? {} : tracker.plan?.overrides || {} }
+    const overrides = reset ? {} : Object.fromEntries(
+      Object.entries(tracker.plan?.overrides || {}).filter(([week]) => Number(week) <= Number(weeks))
+    )
+    tracker.plan = { weeks, template, start, sessions, phases, overrides }
     if (reset) selectedWeek = 1
     storeTracker('Workout plan saved.')
     renderPlanner()
@@ -430,10 +479,7 @@ function sessionEditor(host, sessions, session) {
   const form = element('form', '', host)
   const fields = element('div', '', form)
   fields.className = session ? '' : 'entry-fields'
-  for (const field of sessionFields) {
-    const input = control(fields, field)
-    if (session) input.value = session[field[0]]
-  }
+  for (const field of sessionFields) control(fields, field, session?.[field[0]])
   element('button', session ? 'Save changes' : 'Add session', form)
   if (session) {
     const remove = element('button', 'Remove', form)
@@ -456,14 +502,39 @@ function sessionEditor(host, sessions, session) {
 }
 
 document.addEventListener('forge:metrics', dashboard)
+document.addEventListener('forge:units', () => {
+  for (const key of ['training-log', 'cardio', 'prs', 'progress']) renderLog(key)
+  dashboard()
+})
 document.addEventListener('forge:clear', () => {
   tracker = initialTracker()
   selectedWeek = 1
   try { localStorage.removeItem(trackerKey) } catch {}
+  idbClear('photos').catch(() => {})
   for (const key of Object.keys(definitions)) renderLog(key)
   renderPlanner()
 })
+async function migratePhotos() {
+  let changed = false
+  for (const row of entries('progress')) {
+    if (typeof row.photo !== 'string') continue
+    try {
+      const blob = await fetch(row.photo).then((response) => response.blob())
+      const small = await downscaleBlob(blob)
+      await idbPut('photos', { id: row.id, blob: small })
+      row.photo = true
+    } catch {
+      row.photo = false
+    }
+    changed = true
+  }
+  if (changed) {
+    try { localStorage.setItem(trackerKey, JSON.stringify(tracker)) } catch {}
+    renderLog('progress')
+  }
+}
 for (const key of Object.keys(definitions)) renderLog(key)
 renderPlanner()
 dashboard()
 route()
+migratePhotos()

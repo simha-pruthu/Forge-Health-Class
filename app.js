@@ -1,6 +1,81 @@
 'use strict'
 
 const $ = (id) => document.getElementById(id)
+let statusTimer
+function setStatus(message) {
+  $('status').textContent = message
+  clearTimeout(statusTimer)
+  if (message) statusTimer = setTimeout(() => { $('status').textContent = '' }, 4000)
+}
+const dbVersion = 2
+const dbReady = new Promise((resolve, reject) => {
+  if (!window.indexedDB) { reject(new Error('IndexedDB is not available in this browser.')); return }
+  const request = indexedDB.open('forge-health-class-db', dbVersion)
+  request.onupgradeneeded = () => {
+    const db = request.result
+    if (!db.objectStoreNames.contains('metrics')) db.createObjectStore('metrics', { keyPath: 'id' })
+    if (!db.objectStoreNames.contains('photos')) db.createObjectStore('photos', { keyPath: 'id' })
+  }
+  request.onsuccess = () => resolve(request.result)
+  request.onerror = () => reject(request.error)
+})
+async function idbStore(name, mode) {
+  const db = await dbReady
+  return db.transaction(name, mode).objectStore(name)
+}
+async function idbGetAll(name) {
+  const store = await idbStore(name, 'readonly')
+  return new Promise((resolve, reject) => {
+    const request = store.getAll()
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+}
+async function idbGet(name, key) {
+  const store = await idbStore(name, 'readonly')
+  return new Promise((resolve, reject) => {
+    const request = store.get(key)
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+}
+async function idbPut(name, value) {
+  const store = await idbStore(name, 'readwrite')
+  return new Promise((resolve, reject) => {
+    const request = store.put(value)
+    request.onsuccess = () => resolve()
+    request.onerror = () => reject(request.error)
+  })
+}
+async function idbDelete(name, key) {
+  const store = await idbStore(name, 'readwrite')
+  return new Promise((resolve, reject) => {
+    const request = store.delete(key)
+    request.onsuccess = () => resolve()
+    request.onerror = () => reject(request.error)
+  })
+}
+async function idbClear(name) {
+  const store = await idbStore(name, 'readwrite')
+  return new Promise((resolve, reject) => {
+    const request = store.clear()
+    request.onsuccess = () => resolve()
+    request.onerror = () => reject(request.error)
+  })
+}
+async function idbReplaceAll(name, rows) {
+  const db = await dbReady
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(name, 'readwrite')
+    const store = tx.objectStore(name)
+    store.clear()
+    for (const row of rows) store.put(row)
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error)
+    tx.onabort = () => reject(tx.error)
+  })
+}
+
 const storageKey = 'forge-health-class-v1'
 const labels = {
   weight: 'Body weight', steps: 'Step samples', heart: 'Heart rate', resting: 'Resting heart rate',
@@ -11,19 +86,83 @@ const units = {
   steps: 'steps', heart: 'bpm', resting: 'bpm', hrv: 'ms', recovery: '%', strain: '',
   sleep: 'hr', distance: 'km', activity: 'min', energy: 'kcal'
 }
-let state = { goal: null, metrics: [], demo: false }
+const sumKinds = new Set(['distance', 'activity', 'energy'])
+const replaceKinds = new Set(['sleep', 'steps'])
+let state = { goal: null, metrics: [], demo: false, units: { weight: 'lb', distance: 'km' } }
+let legacyMetrics = []
 try {
   const saved = JSON.parse(localStorage.getItem(storageKey))
-  if (saved && Array.isArray(saved.metrics)) state = saved
+  if (saved) {
+    state.goal = saved.goal ?? null
+    state.demo = Boolean(saved.demo)
+    state.units = { weight: saved.units?.weight || saved.goal?.unit || 'lb', distance: saved.units?.distance || 'km' }
+    if (Array.isArray(saved.metrics)) legacyMetrics = saved.metrics
+  }
 } catch {}
 
-function save(message) {
+function savePrefs(message) {
   try {
-    localStorage.setItem(storageKey, JSON.stringify(state))
+    localStorage.setItem(storageKey, JSON.stringify({ goal: state.goal, demo: state.demo, units: state.units }))
   } catch {
-    message += ' Browser storage is unavailable or full. Changes are available for this session.'
+    if (message != null) message += ' Browser storage is unavailable or full. Changes are available for this session.'
   }
-  $('status').textContent = message
+  return message
+}
+function save(message) {
+  message = savePrefs(message)
+  setStatus(message)
+  render()
+}
+
+function mergeMetrics(existing, rawRecords) {
+  const byId = new Map(existing.map((row) => [row.id, row]))
+  // Dedupe against the time each bucket had BEFORE this call, not against byId as it
+  // mutates mid-loop -- otherwise two records for the same bucket that arrive out of
+  // chronological order within one import (seen with WHOOP's in-progress + completed
+  // cycles landing on the same day) would wrongly skip the earlier-timestamped one.
+  const baseline = new Map(existing.map((row) => [row.id, row.time]))
+  let added = 0
+  for (const record of rawRecords) {
+    const id = record.source + '|' + record.kind + '|' + record.date
+    const current = byId.get(id)
+    if (replaceKinds.has(record.kind)) {
+      if (current && record.value <= current.value) continue
+      added++
+      byId.set(id, { id, source: record.source, kind: record.kind, date: record.date, time: Math.max(current?.time || 0, record.time), value: record.value })
+      continue
+    }
+    if (record.time <= (baseline.get(id) || 0)) continue
+    added++
+    const total = (current?.total || 0) + record.value
+    const samples = (current?.samples || 0) + 1
+    const time = Math.max(current?.time || 0, record.time)
+    const value = sumKinds.has(record.kind) ? total : total / samples
+    byId.set(id, { id, source: record.source, kind: record.kind, date: record.date, time, value, total, samples })
+  }
+  return { metrics: [...byId.values()], added }
+}
+
+async function persistMetrics() {
+  try {
+    await idbReplaceAll('metrics', state.metrics)
+  } catch {
+    setStatus('Metrics could not be saved for next visit. Browser storage may be full or unavailable.')
+  }
+}
+
+async function initMetrics() {
+  try {
+    const stored = await idbGetAll('metrics')
+    if (stored.length) {
+      state.metrics = stored
+    } else if (legacyMetrics.length) {
+      state.metrics = mergeMetrics([], legacyMetrics).metrics
+      savePrefs()
+      await persistMetrics()
+    }
+  } catch {
+    setStatus('Metrics storage is unavailable; imported data will not be saved between visits.')
+  }
   render()
 }
 
@@ -43,8 +182,46 @@ function metric(source, kind, date, value, detail = '') {
 }
 
 const appleTypes = {
-  BodyMass: 'weight', StepCount: 'steps', HeartRate: 'heart',
+  BodyMass: 'weight', HeartRate: 'heart',
   RestingHeartRate: 'resting', HeartRateVariabilitySDNN: 'hrv', ActiveEnergyBurned: 'energy'
+}
+function preferredSteps(samples) {
+  const bySourceAndDate = new Map()
+  for (const sample of samples) {
+    const key = sample.date + '|' + sample.sourceName
+    const existing = bySourceAndDate.get(key)
+    if (existing) existing.value += sample.value
+    else bySourceAndDate.set(key, { date: sample.date, value: sample.value })
+  }
+  const bestByDate = new Map()
+  for (const entry of bySourceAndDate.values()) {
+    const best = bestByDate.get(entry.date)
+    if (!best || entry.value > best.value) bestByDate.set(entry.date, entry)
+  }
+  return [...bestByDate.values()]
+}
+function mergeNights(segments) {
+  const sorted = [...segments].sort((a, b) => a.start - b.start)
+  const nights = []
+  for (const segment of sorted) {
+    const night = nights[nights.length - 1]
+    if (night && segment.start - night.end <= 12 * 3600000) {
+      night.segments.push(segment)
+      night.end = Math.max(night.end, segment.end)
+    } else {
+      nights.push({ end: segment.end, segments: [segment] })
+    }
+  }
+  return nights.map((night) => {
+    let covered = 0, cursor = -Infinity, endDate = night.segments[0].endDate, latestEnd = -Infinity
+    for (const segment of night.segments) {
+      const start = Math.max(segment.start, cursor)
+      if (segment.end > start) covered += segment.end - start
+      cursor = Math.max(cursor, segment.end)
+      if (segment.end > latestEnd) { latestEnd = segment.end; endDate = segment.endDate }
+    }
+    return { endDate, hours: covered / 3600000 }
+  })
 }
 function apple(text) {
   const xml = new DOMParser().parseFromString(text, 'application/xml')
@@ -53,6 +230,8 @@ function apple(text) {
   }
   const source = 'Apple Health'
   const result = []
+  const sleepSegments = []
+  const stepSamples = []
   for (const record of xml.querySelectorAll('Record, Workout')) {
     const get = (key) => record.getAttribute(key)
     const unit = get('unit')
@@ -61,25 +240,38 @@ function apple(text) {
     if (record.nodeName === 'Workout') {
       const durationFactor = { min: 1, s: 1 / 60, hr: 60, h: 60 }[get('durationUnit')]
       const distance = record.querySelector('WorkoutStatistics[type^="HKQuantityTypeIdentifierDistance"]')
-      const distanceUnit = get('totalDistanceUnit') || distance?.getAttribute('unit')
-      const distanceFactor = { mi: 1.609344, km: 1, m: .001 }[distanceUnit]
+      const distUnit = get('totalDistanceUnit') || distance?.getAttribute('unit')
+      const distanceFactor = { mi: 1.609344, km: 1, m: .001 }[distUnit]
       result.push(metric(source, 'activity', date, number(get('duration')) * durationFactor, detail))
       result.push(metric(source, 'distance', date, number(get('totalDistance') ?? distance?.getAttribute('sum')) * distanceFactor, detail))
       continue
     }
     const type = get('type')?.replace(/^HK(?:Quantity|Category)TypeIdentifier/, '')
     if (type === 'SleepAnalysis' && /^HKCategoryValueSleepAnalysisAsleep(?:Core|Deep|REM|Unspecified)?$/.test(get('value'))) {
-      result.push(metric(source, 'sleep', date, (parseTime(get('endDate')) - parseTime(date)) / 3600000, detail))
+      const start = parseTime(date)
+      const end = parseTime(get('endDate'))
+      if (Number.isFinite(start) && Number.isFinite(end) && end > start) sleepSegments.push({ start, end, endDate: get('endDate') })
+      continue
+    }
+    if (type === 'StepCount') {
+      const value = number(get('value'))
+      if (Number.isFinite(value) && value >= 0) stepSamples.push({ date: String(date).slice(0, 10), sourceName: get('sourceName') || '', value })
       continue
     }
     const kind = appleTypes[type]
     if (!kind) continue
     const factors = {
-      weight: { lb: .45359237, kg: 1, g: .001 }, steps: { count: 1 },
+      weight: { lb: .45359237, kg: 1, g: .001 },
       heart: { 'count/min': 1, bpm: 1 }, resting: { 'count/min': 1, bpm: 1 },
       hrv: { ms: 1, s: 1000 }, energy: { kcal: 1, Cal: 1, kJ: 1 / 4.184 }
     }
     result.push(metric(source, kind, date, number(get('value')) * factors[kind][unit], detail))
+  }
+  for (const night of mergeNights(sleepSegments)) {
+    result.push(metric(source, 'sleep', night.endDate, night.hours))
+  }
+  for (const entry of preferredSteps(stepSamples)) {
+    result.push(metric(source, 'steps', entry.date, entry.value))
   }
   return result.filter(Boolean)
 }
@@ -141,7 +333,7 @@ function readCsv(text, source) {
     ]
     return columnsToImport.map(([kind, column, factor]) => {
       const isWorkout = Boolean(get('workout start time'))
-      if (kind === 'sleep' && get('nap?')?.toLowerCase() === 'true') return null
+      if (kind === 'sleep' && (get('nap') ?? get('nap?'))?.toLowerCase() === 'true') return null
       const metricDate = isWorkout ? get('workout start time') : date
       return metric(source, kind, metricDate, value(column) * factor, isWorkout ? get('activity name') : '')
     }).filter(Boolean)
@@ -151,28 +343,43 @@ function readCsv(text, source) {
 const goalForm = $('goals')
 const current = goalForm.elements.current
 const target = goalForm.elements.target
-const unit = goalForm.elements.unit
-const asKg = (value) => value * (unit.value === 'lb' ? .45359237 : 1)
-const fromKg = (value) => value / (unit.value === 'lb' ? .45359237 : 1)
+const weightUnit = $('weight-unit')
+const distanceUnit = $('distance-unit')
+const asKg = (value) => value * (weightUnit.value === 'lb' ? .45359237 : 1)
+const fromKg = (value) => value / (weightUnit.value === 'lb' ? .45359237 : 1)
+const asKm = (value) => value * (distanceUnit.value === 'mi' ? 1.609344 : 1)
+const fromKm = (value) => value / (distanceUnit.value === 'mi' ? 1.609344 : 1)
 const format = (value) => Number(value.toFixed(1)).toLocaleString()
-let oldUnit = unit.value
+let oldWeightUnit = weightUnit.value
 function fillGoal() {
-  unit.value = state.goal?.unit || 'lb'
-  oldUnit = unit.value
   current.value = state.goal ? fromKg(state.goal.current).toFixed(1) : ''
   target.value = state.goal ? fromKg(state.goal.target).toFixed(1) : ''
 }
-unit.addEventListener('change', () => {
-  const ratio = oldUnit === 'lb' ? .45359237 : 1 / .45359237
+function fillUnits() {
+  weightUnit.value = state.units.weight
+  distanceUnit.value = state.units.distance
+  oldWeightUnit = weightUnit.value
+}
+weightUnit.addEventListener('change', () => {
+  const ratio = oldWeightUnit === 'lb' ? .45359237 : 1 / .45359237
   for (const input of [current, target]) {
     if (input.value !== '') input.value = (Number(input.value) * ratio).toFixed(1)
   }
-  oldUnit = unit.value
+  oldWeightUnit = weightUnit.value
+  state.units.weight = weightUnit.value
+  savePrefs()
   render()
+  document.dispatchEvent(new Event('forge:units'))
+})
+distanceUnit.addEventListener('change', () => {
+  state.units.distance = distanceUnit.value
+  savePrefs()
+  render()
+  document.dispatchEvent(new Event('forge:units'))
 })
 goalForm.addEventListener('submit', (event) => {
   event.preventDefault()
-  state.goal = { current: asKg(Number(current.value)), target: asKg(Number(target.value)), unit: unit.value }
+  state.goal = { current: asKg(Number(current.value)), target: asKg(Number(target.value)) }
   save('Weight goal saved.')
 })
 $('use-weight').addEventListener('click', () => {
@@ -197,7 +404,7 @@ $('import-form').addEventListener('submit', async (event) => {
   const files = Array.from($('files').files)
   const controls = [$('source'), $('files'), event.submitter, $('demo'), $('clear')].filter(Boolean)
   controls.forEach((control) => { control.disabled = true })
-  $('status').textContent = 'Reading export files…'
+  setStatus('Reading export files…')
   const errors = []
   const imported = []
   try {
@@ -214,16 +421,15 @@ $('import-form').addEventListener('submit', async (event) => {
     }
     if (imported.length) {
       const previous = state.demo ? [] : state.metrics
-      const records = new Map(previous.map((item) => [JSON.stringify(item), item]))
-      for (const batch of imported) {
-        for (const item of batch) records.set(JSON.stringify(item), item)
-      }
-      state.metrics = [...records.values()]
+      const { metrics, added } = mergeMetrics(previous, imported.flat())
+      state.metrics = metrics
       state.demo = false
       $('files').value = ''
-      save([records.size - previous.length + ' new measurements imported.', ...errors].join(' '))
+      setStatus('Saving…')
+      await persistMetrics()
+      save([added + ' new measurements imported.', ...errors].join(' '))
     } else {
-      $('status').textContent = errors.join(' ')
+      setStatus(errors.join(' '))
     }
   } finally {
     controls.forEach((control) => { control.disabled = false })
@@ -231,28 +437,40 @@ $('import-form').addEventListener('submit', async (event) => {
 })
 $('clear').addEventListener('click', () => {
   if (!confirm('Clear your imports, goals, training plan, logs, and photos from this browser?')) return
-  state = { goal: null, metrics: [], demo: false }
+  state = { goal: null, metrics: [], demo: false, units: { weight: 'lb', distance: 'km' } }
   document.dispatchEvent(new Event('forge:clear'))
   try { localStorage.removeItem(storageKey) } catch {}
   fillGoal()
+  fillUnits()
   save('Saved data cleared.')
+  idbClear('metrics').catch(() => {})
+  document.dispatchEvent(new Event('forge:units'))
 })
-$('demo').addEventListener('click', () => {
+$('demo').addEventListener('click', async () => {
   if (state.metrics.length && !state.demo) {
-    $('status').textContent = 'Sample data is available when the dashboard has no imported metrics.'
+    setStatus('Sample data is available when the dashboard has no imported metrics.')
     return
   }
-  state.metrics = [
-    ['Apple Health', 'weight', demoDate(7), 77.3],
-    ['Apple Health', 'weight', demoDate(0), 76.8],
-    ['WHOOP', 'sleep', demoDate(1), 7.5],
-    ['WHOOP', 'recovery', demoDate(0), 81],
-    ['WHOOP', 'resting', demoDate(0), 56],
-    ['Strava', 'activity', demoDate(0), 32],
-    ['Strava', 'distance', demoDate(0), 5.1]
-  ].map((entry) => metric(...entry))
-  state.demo = true
-  save('Synthetic sample data loaded.')
+  const demoButton = $('demo')
+  demoButton.disabled = true
+  try {
+    const demoRaw = [
+      ['Apple Health', 'weight', demoDate(7), 77.3],
+      ['Apple Health', 'weight', demoDate(0), 76.8],
+      ['WHOOP', 'sleep', demoDate(1), 7.5],
+      ['WHOOP', 'recovery', demoDate(0), 81],
+      ['WHOOP', 'resting', demoDate(0), 56],
+      ['Strava', 'activity', demoDate(0), 32],
+      ['Strava', 'distance', demoDate(0), 5.1]
+    ].map((entry) => metric(...entry))
+    state.metrics = mergeMetrics([], demoRaw).metrics
+    state.demo = true
+    setStatus('Saving…')
+    await persistMetrics()
+    save('Synthetic sample data loaded.')
+  } finally {
+    demoButton.disabled = false
+  }
 })
 function demoDate(daysAgo) {
   const date = new Date()
@@ -264,7 +482,10 @@ function sorted() {
 }
 function display(item) {
   const weight = item.kind === 'weight'
-  return [format(weight ? fromKg(item.value) : item.value), weight ? unit.value : units[item.kind]].filter(Boolean).join(' ')
+  const distance = item.kind === 'distance'
+  const value = weight ? fromKg(item.value) : distance ? fromKm(item.value) : item.value
+  const suffix = weight ? weightUnit.value : distance ? distanceUnit.value : units[item.kind]
+  return [format(value), suffix].filter(Boolean).join(' ')
 }
 function element(tag, text, parent) {
   const node = document.createElement(tag)
@@ -283,8 +504,8 @@ function render() {
   $('use-weight').disabled = state.demo || !all.some((item) => item.kind === 'weight')
   const goal = state.goal
   $('goal-summary').textContent = goal ? (
-    'Saved: ' + format(fromKg(goal.current)) + ' → ' + format(fromKg(goal.target)) + ' ' + unit.value +
-    ' · ' + format(Math.abs(fromKg(goal.target - goal.current))) + ' ' + unit.value + ' from target'
+    'Saved: ' + format(fromKg(goal.current)) + ' → ' + format(fromKg(goal.target)) + ' ' + weightUnit.value +
+    ' · ' + format(Math.abs(fromKg(goal.target - goal.current))) + ' ' + weightUnit.value + ' from target'
   ) : 'Enter your current and target weight to track the gap.'
   $('metrics').replaceChildren()
   if (!latest.size) element('p', 'Import an export file or load sample data to see measurements.', $('metrics'))
@@ -312,7 +533,7 @@ $('filter').addEventListener('change', render)
 $('series').addEventListener('change', render)
 
 const exercises = {
-  'Lower body': ['Goblet squat', 'Barbell back squat', 'Romanian deadlift', 'Reverse lunge', 'Step-up', 'Leg press', 'Standing calf raise', 'Glute bridge'],
+  'Lower body': ['Goblet squat', 'Barbell back squat', 'Back Squat', 'Romanian deadlift', 'Deadlift', 'Reverse lunge', 'Step-up', 'Leg press', 'Standing calf raise', 'Glute bridge'],
   Push: ['Push-up', 'Dumbbell bench press', 'Barbell bench press', 'Dumbbell shoulder press', 'Lateral raise', 'Cable triceps pushdown'],
   Pull: ['Pull-up', 'Lat pulldown', 'One-arm dumbbell row', 'Seated cable row', 'Face pull', 'Dumbbell biceps curl'],
   Core: ['Front plank', 'Side plank', 'Dead bug', 'Bird dog', 'Pallof press', 'Suitcase carry'],
@@ -339,7 +560,8 @@ function renderLibrary() {
   if (!library.children.length) element('p', 'No exercises match that search.', library)
 }
 $('exercise-search').addEventListener('input', renderLibrary)
+fillUnits()
 fillGoal()
 updateSource()
-render()
 renderLibrary()
+initMetrics()
