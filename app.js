@@ -7,13 +7,14 @@ function setStatus(message) {
   clearTimeout(statusTimer)
   if (message) statusTimer = setTimeout(() => { $('status').textContent = '' }, 4000)
 }
-const dbVersion = 1
+const dbVersion = 2
 const dbReady = new Promise((resolve, reject) => {
   if (!window.indexedDB) { reject(new Error('IndexedDB is not available in this browser.')); return }
   const request = indexedDB.open('forge-health-class-db', dbVersion)
   request.onupgradeneeded = () => {
     const db = request.result
     if (!db.objectStoreNames.contains('metrics')) db.createObjectStore('metrics', { keyPath: 'id' })
+    if (!db.objectStoreNames.contains('photos')) db.createObjectStore('photos', { keyPath: 'id' })
   }
   request.onsuccess = () => resolve(request.result)
   request.onerror = () => reject(request.error)

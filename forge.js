@@ -156,17 +156,30 @@ function dashboard() {
   }
 }
 
-function imageData(file) {
+function downscaleBlob(blob) {
+  return new Promise((resolve, reject) => {
+    const image = new Image()
+    const url = URL.createObjectURL(blob)
+    image.onload = () => {
+      const scale = Math.min(1, 800 / Math.max(image.width, image.height))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.round(image.width * scale) || 1
+      canvas.height = Math.round(image.height * scale) || 1
+      canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height)
+      URL.revokeObjectURL(url)
+      canvas.toBlob((result) => result ? resolve(result) : reject(new Error('The photo could not be read.')), 'image/jpeg', 0.7)
+    }
+    image.onerror = () => { URL.revokeObjectURL(url); reject(new Error('The photo could not be read.')) }
+    image.src = url
+  })
+}
+function downscalePhoto(file) {
   if (!/^(image\/jpeg|image\/png|image\/webp)$/.test(file.type) || file.size > 1024 * 1024) {
     return Promise.reject(new Error('Choose a JPEG, PNG, or WebP photo up to 1 MB.'))
   }
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(reader.result)
-    reader.onerror = () => reject(new Error('The photo could not be read.'))
-    reader.readAsDataURL(file)
-  })
+  return downscaleBlob(file)
 }
+const photoUrls = {}
 
 function renderLog(key) {
   const config = definitions[key]
@@ -187,13 +200,23 @@ function renderLog(key) {
     button.disabled = true
     const row = Object.fromEntries(new FormData(form))
     try {
-      if (row.photo?.size) row.photo = await imageData(row.photo)
-      else delete row.photo
-      if (key === 'progress' && !row.weight && !row.notes.trim() && !row.photo) throw new Error('Add a weight, a note, or a photo.')
+      let photo = null
+      if (row.photo?.size) photo = await downscalePhoto(row.photo)
+      delete row.photo
+      if (key === 'progress' && !row.weight && !row.notes.trim() && !photo) throw new Error('Add a weight, a note, or a photo.')
       if (key === 'training-log' && !row.sets && !row.reps && !row.minutes) throw new Error('Enter sets, repetitions, or minutes for this workout.')
       row.id = newId()
+      let photoWarning = ''
+      if (photo) {
+        try {
+          await idbPut('photos', { id: row.id, blob: photo })
+          row.photo = true
+        } catch {
+          photoWarning = ' The photo could not be saved; the rest of this entry was saved.'
+        }
+      }
       tracker.logs[key] = [row, ...entries(key)]
-      storeTracker('Entry saved.')
+      storeTracker('Entry saved.' + photoWarning)
       renderLog(key)
     } catch (error) {
       setStatus(error.message)
@@ -260,16 +283,26 @@ function renderLog(key) {
     element('small', [row.date, config.detail?.(row), best.get(row.exercise) === row ? 'Best lift' : ''].filter(Boolean).join(' · '), info)
     if (row.photo) {
       const photo = element('img', '', info)
-      photo.src = row.photo
       photo.alt = 'Progress check-in from ' + row.date
       photo.loading = 'lazy'
+      if (typeof row.photo === 'string') {
+        photo.src = row.photo
+      } else {
+        idbGet('photos', row.id).then((record) => {
+          if (!record?.blob) return
+          URL.revokeObjectURL(photoUrls[row.id])
+          photoUrls[row.id] = URL.createObjectURL(record.blob)
+          photo.src = photoUrls[row.id]
+        })
+      }
     }
     if (config.exercise) video(info, row.exercise)
     const remove = element('button', 'Delete', card)
     remove.className = 'secondary'
-    remove.onclick = () => {
+    remove.onclick = async () => {
       if (!confirm('Delete this entry?')) return
       tracker.logs[key] = entries(key).filter((entry) => entry.id !== row.id)
+      if (row.photo) { try { await idbDelete('photos', row.id) } catch {} }
       storeTracker('Entry deleted.')
       renderLog(key)
     }
@@ -463,10 +496,31 @@ document.addEventListener('forge:clear', () => {
   tracker = initialTracker()
   selectedWeek = 1
   try { localStorage.removeItem(trackerKey) } catch {}
+  idbClear('photos').catch(() => {})
   for (const key of Object.keys(definitions)) renderLog(key)
   renderPlanner()
 })
+async function migratePhotos() {
+  let changed = false
+  for (const row of entries('progress')) {
+    if (typeof row.photo !== 'string') continue
+    try {
+      const blob = await fetch(row.photo).then((response) => response.blob())
+      const small = await downscaleBlob(blob)
+      await idbPut('photos', { id: row.id, blob: small })
+      row.photo = true
+    } catch {
+      row.photo = false
+    }
+    changed = true
+  }
+  if (changed) {
+    try { localStorage.setItem(trackerKey, JSON.stringify(tracker)) } catch {}
+    renderLog('progress')
+  }
+}
 for (const key of Object.keys(definitions)) renderLog(key)
 renderPlanner()
 dashboard()
 route()
+migratePhotos()
