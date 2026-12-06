@@ -7,6 +7,62 @@ function setStatus(message) {
   clearTimeout(statusTimer)
   if (message) statusTimer = setTimeout(() => { $('status').textContent = '' }, 4000)
 }
+const dbVersion = 1
+const dbReady = new Promise((resolve, reject) => {
+  if (!window.indexedDB) { reject(new Error('IndexedDB is not available in this browser.')); return }
+  const request = indexedDB.open('forge-health-class-db', dbVersion)
+  request.onupgradeneeded = () => {
+    const db = request.result
+    if (!db.objectStoreNames.contains('metrics')) db.createObjectStore('metrics', { keyPath: 'id' })
+  }
+  request.onsuccess = () => resolve(request.result)
+  request.onerror = () => reject(request.error)
+})
+async function idbStore(name, mode) {
+  const db = await dbReady
+  return db.transaction(name, mode).objectStore(name)
+}
+async function idbGetAll(name) {
+  const store = await idbStore(name, 'readonly')
+  return new Promise((resolve, reject) => {
+    const request = store.getAll()
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+}
+async function idbGet(name, key) {
+  const store = await idbStore(name, 'readonly')
+  return new Promise((resolve, reject) => {
+    const request = store.get(key)
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+}
+async function idbPut(name, value) {
+  const store = await idbStore(name, 'readwrite')
+  return new Promise((resolve, reject) => {
+    const request = store.put(value)
+    request.onsuccess = () => resolve()
+    request.onerror = () => reject(request.error)
+  })
+}
+async function idbDelete(name, key) {
+  const store = await idbStore(name, 'readwrite')
+  return new Promise((resolve, reject) => {
+    const request = store.delete(key)
+    request.onsuccess = () => resolve()
+    request.onerror = () => reject(request.error)
+  })
+}
+async function idbClear(name) {
+  const store = await idbStore(name, 'readwrite')
+  return new Promise((resolve, reject) => {
+    const request = store.clear()
+    request.onsuccess = () => resolve()
+    request.onerror = () => reject(request.error)
+  })
+}
+
 const storageKey = 'forge-health-class-v1'
 const labels = {
   weight: 'Body weight', steps: 'Step samples', heart: 'Heart rate', resting: 'Resting heart rate',
@@ -17,19 +73,69 @@ const units = {
   steps: 'steps', heart: 'bpm', resting: 'bpm', hrv: 'ms', recovery: '%', strain: '',
   sleep: 'hr', distance: 'km', activity: 'min', energy: 'kcal'
 }
+const sumKinds = new Set(['steps', 'distance', 'activity', 'energy', 'sleep'])
 let state = { goal: null, metrics: [], demo: false }
+let legacyMetrics = []
 try {
   const saved = JSON.parse(localStorage.getItem(storageKey))
-  if (saved && Array.isArray(saved.metrics)) state = saved
+  if (saved) {
+    state.goal = saved.goal ?? null
+    state.demo = Boolean(saved.demo)
+    if (Array.isArray(saved.metrics)) legacyMetrics = saved.metrics
+  }
 } catch {}
 
 function save(message) {
   try {
-    localStorage.setItem(storageKey, JSON.stringify(state))
+    localStorage.setItem(storageKey, JSON.stringify({ goal: state.goal, demo: state.demo }))
   } catch {
     message += ' Browser storage is unavailable or full. Changes are available for this session.'
   }
   setStatus(message)
+  render()
+}
+
+function mergeMetrics(existing, rawRecords) {
+  const byId = new Map(existing.map((row) => [row.id, row]))
+  let added = 0
+  for (const record of rawRecords) {
+    const id = record.source + '|' + record.kind + '|' + record.date
+    const current = byId.get(id)
+    const print = record.time + '_' + record.value
+    const fingerprints = current?.fingerprints || []
+    if (fingerprints.includes(print)) continue
+    added++
+    const total = (current?.total || 0) + record.value
+    const samples = (current?.samples || 0) + 1
+    const time = Math.max(current?.time || 0, record.time)
+    const value = sumKinds.has(record.kind) ? total : total / samples
+    byId.set(id, { id, source: record.source, kind: record.kind, date: record.date, time, value, total, samples, fingerprints: [...fingerprints, print] })
+  }
+  return { metrics: [...byId.values()], added }
+}
+
+async function persistMetrics() {
+  try {
+    await idbClear('metrics')
+    for (const row of state.metrics) await idbPut('metrics', row)
+  } catch {
+    setStatus('Metrics could not be saved for next visit. Browser storage may be full or unavailable.')
+  }
+}
+
+async function initMetrics() {
+  try {
+    const stored = await idbGetAll('metrics')
+    if (stored.length) {
+      state.metrics = stored
+    } else if (legacyMetrics.length) {
+      state.metrics = mergeMetrics([], legacyMetrics).metrics
+      try { localStorage.setItem(storageKey, JSON.stringify({ goal: state.goal, demo: state.demo })) } catch {}
+      persistMetrics()
+    }
+  } catch {
+    setStatus('Metrics storage is unavailable; imported data will not be saved between visits.')
+  }
   render()
 }
 
@@ -220,14 +326,12 @@ $('import-form').addEventListener('submit', async (event) => {
     }
     if (imported.length) {
       const previous = state.demo ? [] : state.metrics
-      const records = new Map(previous.map((item) => [JSON.stringify(item), item]))
-      for (const batch of imported) {
-        for (const item of batch) records.set(JSON.stringify(item), item)
-      }
-      state.metrics = [...records.values()]
+      const { metrics, added } = mergeMetrics(previous, imported.flat())
+      state.metrics = metrics
       state.demo = false
       $('files').value = ''
-      save([records.size - previous.length + ' new measurements imported.', ...errors].join(' '))
+      save([added + ' new measurements imported.', ...errors].join(' '))
+      persistMetrics()
     } else {
       setStatus(errors.join(' '))
     }
@@ -242,13 +346,14 @@ $('clear').addEventListener('click', () => {
   try { localStorage.removeItem(storageKey) } catch {}
   fillGoal()
   save('Saved data cleared.')
+  idbClear('metrics').catch(() => {})
 })
 $('demo').addEventListener('click', () => {
   if (state.metrics.length && !state.demo) {
     setStatus('Sample data is available when the dashboard has no imported metrics.')
     return
   }
-  state.metrics = [
+  const demoRaw = [
     ['Apple Health', 'weight', demoDate(7), 77.3],
     ['Apple Health', 'weight', demoDate(0), 76.8],
     ['WHOOP', 'sleep', demoDate(1), 7.5],
@@ -257,8 +362,10 @@ $('demo').addEventListener('click', () => {
     ['Strava', 'activity', demoDate(0), 32],
     ['Strava', 'distance', demoDate(0), 5.1]
   ].map((entry) => metric(...entry))
+  state.metrics = mergeMetrics([], demoRaw).metrics
   state.demo = true
   save('Synthetic sample data loaded.')
+  persistMetrics()
 })
 function demoDate(daysAgo) {
   const date = new Date()
@@ -347,5 +454,5 @@ function renderLibrary() {
 $('exercise-search').addEventListener('input', renderLibrary)
 fillGoal()
 updateSource()
-render()
 renderLibrary()
+initMetrics()
