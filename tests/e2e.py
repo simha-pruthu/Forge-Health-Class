@@ -42,6 +42,7 @@ with sync_playwright() as p:
     log(F, 'Page loads, dashboard visible', page.locator('#overview').is_visible())
     for h in ['training', 'meals', 'cardio', 'prs', 'water', 'metrics-view', 'progress', 'overview']:
         page.click(f'nav a[href="#{h}"]')
+        page.wait_for_timeout(150)  # route() runs on hashchange, which fires after click() returns
         vis = page.locator(f'#{h}').is_visible()
         others = [s for s in page.locator('[data-view]').evaluate_all('e=>e.filter(x=>!x.hidden).map(x=>x.id)')]
         log(F, f'Tab #{h} shows only its view', vis and others == [h], others)
