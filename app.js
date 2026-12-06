@@ -1,6 +1,12 @@
 'use strict'
 
 const $ = (id) => document.getElementById(id)
+let statusTimer
+function setStatus(message) {
+  $('status').textContent = message
+  clearTimeout(statusTimer)
+  if (message) statusTimer = setTimeout(() => { $('status').textContent = '' }, 4000)
+}
 const storageKey = 'forge-health-class-v1'
 const labels = {
   weight: 'Body weight', steps: 'Step samples', heart: 'Heart rate', resting: 'Resting heart rate',
@@ -23,7 +29,7 @@ function save(message) {
   } catch {
     message += ' Browser storage is unavailable or full. Changes are available for this session.'
   }
-  $('status').textContent = message
+  setStatus(message)
   render()
 }
 
@@ -197,7 +203,7 @@ $('import-form').addEventListener('submit', async (event) => {
   const files = Array.from($('files').files)
   const controls = [$('source'), $('files'), event.submitter, $('demo'), $('clear')].filter(Boolean)
   controls.forEach((control) => { control.disabled = true })
-  $('status').textContent = 'Reading export files…'
+  setStatus('Reading export files…')
   const errors = []
   const imported = []
   try {
@@ -223,7 +229,7 @@ $('import-form').addEventListener('submit', async (event) => {
       $('files').value = ''
       save([records.size - previous.length + ' new measurements imported.', ...errors].join(' '))
     } else {
-      $('status').textContent = errors.join(' ')
+      setStatus(errors.join(' '))
     }
   } finally {
     controls.forEach((control) => { control.disabled = false })
@@ -239,7 +245,7 @@ $('clear').addEventListener('click', () => {
 })
 $('demo').addEventListener('click', () => {
   if (state.metrics.length && !state.demo) {
-    $('status').textContent = 'Sample data is available when the dashboard has no imported metrics.'
+    setStatus('Sample data is available when the dashboard has no imported metrics.')
     return
   }
   state.metrics = [

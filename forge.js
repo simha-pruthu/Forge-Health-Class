@@ -16,7 +16,7 @@ function storeTracker(message) {
   } catch {
     message += ' Browser storage is full or unavailable. This change is available for this session.'
   }
-  $('status').textContent = message
+  setStatus(message)
   dashboard()
 }
 
@@ -73,7 +73,7 @@ function video(parent, exercise) {
 }
 
 const movements = Object.values(exercises).flat()
-const logDate = ['date', 'Date', 'date', { required: true }]
+const logDate = ['date', 'Date', 'date', { required: true, max: today() }]
 const textField = (name, label, required = false) => [name, label, 'text', { required, maxLength: 180 }]
 const amount = (name, label, step = 1, required = false, min = 0) =>
   [name, label, 'number', { min, step, required }]
@@ -196,7 +196,7 @@ function renderLog(key) {
       storeTracker('Entry saved.')
       renderLog(key)
     } catch (error) {
-      $('status').textContent = error.message
+      setStatus(error.message)
     } finally {
       button.disabled = false
     }
