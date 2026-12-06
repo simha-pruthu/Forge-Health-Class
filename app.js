@@ -360,6 +360,7 @@ weightUnit.addEventListener('change', () => {
 distanceUnit.addEventListener('change', () => {
   state.units.distance = distanceUnit.value
   savePrefs()
+  render()
   document.dispatchEvent(new Event('forge:units'))
 })
 goalForm.addEventListener('submit', (event) => {
