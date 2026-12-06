@@ -1,4 +1,4 @@
-import json, os, re, sys
+import datetime, json, os, re, sys
 from playwright.sync_api import sync_playwright
 
 URL = 'http://localhost:8765/'
@@ -17,6 +17,16 @@ def status(page):
 
 def cards(page, sel):
     return page.locator(sel + ' .card').all_inner_texts()
+
+def big_apple_export(days):
+    start = datetime.date(2020, 1, 1)
+    records = []
+    for i in range(days):
+        ts = (start + datetime.timedelta(days=i)).strftime('%Y-%m-%d') + ' 07:00:00 -0500'
+        records.append(f'<Record type="HKQuantityTypeIdentifierBodyMass" sourceName="Scale" unit="lb" '
+                        f'startDate="{ts}" endDate="{ts}" value="{150 + (i % 20)}"/>')
+    return ('<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE HealthData [ <!ELEMENT HealthData ANY> ]>'
+            '<HealthData locale="en_US">' + ''.join(records) + '</HealthData>')
 
 with sync_playwright() as p:
     browser = p.chromium.launch()
@@ -292,6 +302,25 @@ with sync_playwright() as p:
     lan.add_init_script("Object.defineProperty(crypto,'randomUUID',{value:undefined})")
     lan.goto(URL + '#water'); lan.click('#water button:has-text("+8 fl oz")'); lan.wait_for_timeout(200)
     log(F, 'Water quick-add works without crypto.randomUUID (http://LAN-IP)', not errs, errs)
+
+    # ---------- 16. Atomic save on reload ----------
+    F = '16 Atomic save'
+    DAYS = 500
+    atomic = browser.new_context().new_page()
+    atomic.on('dialog', lambda d: d.accept())
+    atomic.goto(URL); atomic.wait_for_load_state('networkidle')
+    atomic.click('nav a[href="#metrics-view"]')
+    atomic.select_option('#source', 'Apple Health')
+    atomic.set_input_files('#files', {'name': 'big.xml', 'mimeType': 'application/xml', 'buffer': big_apple_export(DAYS).encode()})
+    atomic.click('#import-form button')
+    # Reload shortly after triggering a large import, before giving the page much time.
+    # The fix makes the import await one atomic IndexedDB transaction before reporting
+    # success, so even a reload this soon should never see a partial write.
+    atomic.wait_for_timeout(500)
+    atomic.reload()
+    count = atomic.evaluate("async () => (await window.idbGetAll('metrics')).length")
+    log(F, f'Large import ({DAYS} days) fully persisted before a reload 500ms later',
+        count == DAYS, f'{count} of {DAYS} daily metrics survived the reload')
 
     browser.close()
 

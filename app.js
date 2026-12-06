@@ -63,6 +63,18 @@ async function idbClear(name) {
     request.onerror = () => reject(request.error)
   })
 }
+async function idbReplaceAll(name, rows) {
+  const db = await dbReady
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(name, 'readwrite')
+    const store = tx.objectStore(name)
+    store.clear()
+    for (const row of rows) store.put(row)
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error)
+    tx.onabort = () => reject(tx.error)
+  })
+}
 
 const storageKey = 'forge-health-class-v1'
 const labels = {
@@ -83,7 +95,7 @@ try {
   if (saved) {
     state.goal = saved.goal ?? null
     state.demo = Boolean(saved.demo)
-    state.units = { weight: saved.units?.weight || 'lb', distance: saved.units?.distance || 'km' }
+    state.units = { weight: saved.units?.weight || saved.goal?.unit || 'lb', distance: saved.units?.distance || 'km' }
     if (Array.isArray(saved.metrics)) legacyMetrics = saved.metrics
   }
 } catch {}
@@ -104,6 +116,11 @@ function save(message) {
 
 function mergeMetrics(existing, rawRecords) {
   const byId = new Map(existing.map((row) => [row.id, row]))
+  // Dedupe against the time each bucket had BEFORE this call, not against byId as it
+  // mutates mid-loop -- otherwise two records for the same bucket that arrive out of
+  // chronological order within one import (seen with WHOOP's in-progress + completed
+  // cycles landing on the same day) would wrongly skip the earlier-timestamped one.
+  const baseline = new Map(existing.map((row) => [row.id, row.time]))
   let added = 0
   for (const record of rawRecords) {
     const id = record.source + '|' + record.kind + '|' + record.date
@@ -114,23 +131,20 @@ function mergeMetrics(existing, rawRecords) {
       byId.set(id, { id, source: record.source, kind: record.kind, date: record.date, time: Math.max(current?.time || 0, record.time), value: record.value })
       continue
     }
-    const print = record.time + '_' + record.value
-    const fingerprints = current?.fingerprints || []
-    if (fingerprints.includes(print)) continue
+    if (record.time <= (baseline.get(id) || 0)) continue
     added++
     const total = (current?.total || 0) + record.value
     const samples = (current?.samples || 0) + 1
     const time = Math.max(current?.time || 0, record.time)
     const value = sumKinds.has(record.kind) ? total : total / samples
-    byId.set(id, { id, source: record.source, kind: record.kind, date: record.date, time, value, total, samples, fingerprints: [...fingerprints, print] })
+    byId.set(id, { id, source: record.source, kind: record.kind, date: record.date, time, value, total, samples })
   }
   return { metrics: [...byId.values()], added }
 }
 
 async function persistMetrics() {
   try {
-    await idbClear('metrics')
-    for (const row of state.metrics) await idbPut('metrics', row)
+    await idbReplaceAll('metrics', state.metrics)
   } catch {
     setStatus('Metrics could not be saved for next visit. Browser storage may be full or unavailable.')
   }
@@ -144,7 +158,7 @@ async function initMetrics() {
     } else if (legacyMetrics.length) {
       state.metrics = mergeMetrics([], legacyMetrics).metrics
       savePrefs()
-      persistMetrics()
+      await persistMetrics()
     }
   } catch {
     setStatus('Metrics storage is unavailable; imported data will not be saved between visits.')
@@ -411,8 +425,9 @@ $('import-form').addEventListener('submit', async (event) => {
       state.metrics = metrics
       state.demo = false
       $('files').value = ''
+      setStatus('Saving…')
+      await persistMetrics()
       save([added + ' new measurements imported.', ...errors].join(' '))
-      persistMetrics()
     } else {
       setStatus(errors.join(' '))
     }
@@ -431,24 +446,31 @@ $('clear').addEventListener('click', () => {
   idbClear('metrics').catch(() => {})
   document.dispatchEvent(new Event('forge:units'))
 })
-$('demo').addEventListener('click', () => {
+$('demo').addEventListener('click', async () => {
   if (state.metrics.length && !state.demo) {
     setStatus('Sample data is available when the dashboard has no imported metrics.')
     return
   }
-  const demoRaw = [
-    ['Apple Health', 'weight', demoDate(7), 77.3],
-    ['Apple Health', 'weight', demoDate(0), 76.8],
-    ['WHOOP', 'sleep', demoDate(1), 7.5],
-    ['WHOOP', 'recovery', demoDate(0), 81],
-    ['WHOOP', 'resting', demoDate(0), 56],
-    ['Strava', 'activity', demoDate(0), 32],
-    ['Strava', 'distance', demoDate(0), 5.1]
-  ].map((entry) => metric(...entry))
-  state.metrics = mergeMetrics([], demoRaw).metrics
-  state.demo = true
-  save('Synthetic sample data loaded.')
-  persistMetrics()
+  const demoButton = $('demo')
+  demoButton.disabled = true
+  try {
+    const demoRaw = [
+      ['Apple Health', 'weight', demoDate(7), 77.3],
+      ['Apple Health', 'weight', demoDate(0), 76.8],
+      ['WHOOP', 'sleep', demoDate(1), 7.5],
+      ['WHOOP', 'recovery', demoDate(0), 81],
+      ['WHOOP', 'resting', demoDate(0), 56],
+      ['Strava', 'activity', demoDate(0), 32],
+      ['Strava', 'distance', demoDate(0), 5.1]
+    ].map((entry) => metric(...entry))
+    state.metrics = mergeMetrics([], demoRaw).metrics
+    state.demo = true
+    setStatus('Saving…')
+    await persistMetrics()
+    save('Synthetic sample data loaded.')
+  } finally {
+    demoButton.disabled = false
+  }
 })
 function demoDate(daysAgo) {
   const date = new Date()
