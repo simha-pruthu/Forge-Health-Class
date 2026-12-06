@@ -1,2 +1,7 @@
 tests/shots/
 tests/results.json
+
+# Forge v2 (Next.js)
+.env.local
+node_modules/
+.next/
