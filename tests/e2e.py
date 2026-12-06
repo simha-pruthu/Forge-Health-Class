@@ -65,10 +65,14 @@ with sync_playwright() as p:
     page.fill('#goals [name=current]', '180'); page.fill('#goals [name=target]', '170')
     page.click('#goals button:has-text("Save goal")')
     log(F, 'Goal saves', '10 lb from target' in page.inner_text('#goal-summary'), page.inner_text('#goal-summary'))
-    page.select_option('#goals [name=unit]', 'kg')
-    log(F, 'Unit switch converts fields', page.input_value('#goals [name=current]') == '81.6', page.input_value('#goals [name=current]'))
+    page.select_option('#weight-unit', 'kg')
+    log(F, 'Weight unit switch converts goal fields', page.input_value('#goals [name=current]') == '81.6', page.input_value('#goals [name=current]'))
     page.reload()
-    log(F, 'Unsaved unit change reverts on reload (unit not persisted until Save)', page.input_value('#goals [name=unit]') == 'lb', page.input_value('#goals [name=unit]'))
+    # Units are now a standalone global setting (bug #7), not a field submitted with the goal
+    # form, so a change takes effect (and persists) immediately -- it no longer "reverts"
+    # just because the goal form wasn't separately saved.
+    log(F, 'Weight unit is a standalone global setting that persists on its own', page.input_value('#weight-unit') == 'kg', page.input_value('#weight-unit'))
+    page.select_option('#weight-unit', 'lb')
     log(F, '"Use latest Apple weight" disabled while sample data loaded', page.locator('#use-weight').is_disabled())
 
     # ---------- 5. Imports ----------
@@ -256,7 +260,7 @@ with sync_playwright() as p:
 
     # ---------- 12. Unit consistency ----------
     F = '12 Units'
-    page.click('nav a[href="#metrics-view"]'); page.select_option('#goals [name=unit]', 'kg'); page.click('#goals button:has-text("Save goal")')
+    page.click('nav a[href="#metrics-view"]'); page.select_option('#weight-unit', 'kg')
     page.click('nav a[href="#prs"]')
     lbl = page.locator('#prs form label:has([name=weight])').inner_text()
     log(F, 'PR/workout load follows kg preference', 'kg' in lbl, lbl)

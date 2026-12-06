@@ -79,52 +79,60 @@ const amount = (name, label, step = 1, required = false, min = 0) =>
   [name, label, 'number', { min, step, required }]
 const definitions = {
   'training-log': {
-    title: 'Workout log', fields: [logDate, ['exercise', 'Exercise', movements], amount('sets', 'Sets', 1, false, 1),
-      amount('reps', 'Reps per set', 1, false, 1), amount('weight', 'Load (lb)', .1), amount('minutes', 'Minutes', .1)],
+    title: 'Workout log',
+    fields: () => [logDate, ['exercise', 'Exercise', movements], amount('sets', 'Sets', 1, false, 1),
+      amount('reps', 'Reps per set', 1, false, 1), amount('weight', 'Load (' + weightUnit.value + ')', .1), amount('minutes', 'Minutes', .1)],
     label: (row) => row.exercise,
-    detail: (row) => [row.sets && row.sets + ' sets', row.reps && row.reps + ' reps', row.weight && row.weight + ' lb', row.minutes && row.minutes + ' min'].filter(Boolean).join(' · '),
-    exercise: true
+    detail: (row) => [row.sets && row.sets + ' sets', row.reps && row.reps + ' reps',
+      row.weight && format(fromKg(Number(row.weight))) + ' ' + weightUnit.value, row.minutes && row.minutes + ' min'].filter(Boolean).join(' · '),
+    exercise: true,
+    weightField: 'weight'
   },
   meals: {
     title: 'Meals', subtitle: 'Record meals and keep a daily nutrition log.',
-    fields: [logDate, textField('meal', 'Meal or food', true), ['type', 'Meal type', ['Breakfast', 'Lunch', 'Dinner', 'Snack']],
+    fields: () => [logDate, textField('meal', 'Meal or food', true), ['type', 'Meal type', ['Breakfast', 'Lunch', 'Dinner', 'Snack']],
       amount('calories', 'Calories (kcal)'), amount('protein', 'Protein (g)', .1), amount('carbs', 'Carbs (g)', .1), amount('fat', 'Fat (g)', .1)],
     label: (row) => row.meal,
     detail: (row) => [row.type, row.calories && row.calories + ' kcal', row.protein && row.protein + ' g protein', row.carbs && row.carbs + ' g carbs', row.fat && row.fat + ' g fat'].filter(Boolean).join(' · ')
   },
   cardio: {
     title: 'Cardio', subtitle: 'Track workouts by time, distance, and average heart rate.',
-    fields: [logDate, ['activity', 'Activity', ['Run', 'Walk', 'Cycle', 'Row', 'Swim', 'Elliptical', 'Other']],
-      amount('minutes', 'Minutes', .1, true, .1), amount('distance', 'Distance (km)', .01), amount('heart', 'Average heart rate (bpm)', 1, false, 1), textField('notes', 'Notes')],
+    fields: () => [logDate, ['activity', 'Activity', ['Run', 'Walk', 'Cycle', 'Row', 'Swim', 'Elliptical', 'Other']],
+      amount('minutes', 'Minutes', .1, true, .1), amount('distance', 'Distance (' + distanceUnit.value + ')', .01), amount('heart', 'Average heart rate (bpm)', 1, false, 1), textField('notes', 'Notes')],
     label: (row) => row.activity,
-    detail: (row) => [row.minutes + ' min', row.distance && row.distance + ' km', row.heart && row.heart + ' bpm', Number(row.distance) > 0 && pace(row), row.notes].filter(Boolean).join(' · ')
+    detail: (row) => [row.minutes + ' min', row.distance && format(fromKm(Number(row.distance))) + ' ' + distanceUnit.value,
+      row.heart && row.heart + ' bpm', Number(row.distance) > 0 && pace(row), row.notes].filter(Boolean).join(' · '),
+    distanceField: 'distance'
   },
   prs: {
     title: 'Personal records', subtitle: 'Log lifting milestones and see your heaviest recorded lift for each exercise.',
-    fields: [logDate, ['exercise', 'Exercise', movements], amount('weight', 'Load (lb)', .1, true, .1), amount('reps', 'Reps', 1, true, 1)],
+    fields: () => [logDate, ['exercise', 'Exercise', movements], amount('weight', 'Load (' + weightUnit.value + ')', .1, true, .1), amount('reps', 'Reps', 1, true, 1)],
     label: (row) => row.exercise,
-    detail: (row) => row.weight + ' lb × ' + row.reps,
-    exercise: true
+    detail: (row) => format(fromKg(Number(row.weight))) + ' ' + weightUnit.value + ' × ' + row.reps,
+    exercise: true,
+    weightField: 'weight'
   },
   water: {
     title: 'Water', subtitle: 'Track your water intake against a daily goal.',
-    fields: [logDate, amount('ounces', 'Water (fl oz)', .1, true, .1)],
+    fields: () => [logDate, amount('ounces', 'Water (fl oz)', .1, true, .1)],
     label: (row) => row.ounces + ' fl oz'
   },
   progress: {
     title: 'Progress', subtitle: 'Save dated check-ins with weight, notes, or a progress photo.',
-    fields: [logDate, amount('weight', 'Weight (lb)', .1, false, .1), textField('notes', 'Notes'),
+    fields: () => [logDate, amount('weight', 'Weight (' + weightUnit.value + ')', .1, false, .1), textField('notes', 'Notes'),
       ['photo', 'Photo', 'file', { accept: 'image/jpeg,image/png,image/webp' }]],
-    label: (row) => row.weight ? row.weight + ' lb' : 'Check-in',
-    detail: (row) => row.notes
+    label: (row) => row.weight ? format(fromKg(Number(row.weight))) + ' ' + weightUnit.value : 'Check-in',
+    detail: (row) => row.notes,
+    weightField: 'weight'
   }
 }
 const entries = (key) => tracker.logs[key] || []
 const totalFor = (key, field) => entries(key).filter((row) => row.date === today()).reduce((total, row) => total + Number(row[field] || 0), 0)
 
 function pace(row) {
-  const seconds = Math.round(Number(row.minutes) * 60 / Number(row.distance))
-  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') + ' / km'
+  const distance = fromKm(Number(row.distance))
+  const seconds = Math.round(Number(row.minutes) * 60 / distance)
+  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') + ' / ' + distanceUnit.value
 }
 
 function dashboard() {
@@ -139,7 +147,7 @@ function dashboard() {
     ['Cardio today', format(totalFor('cardio', 'minutes')) + ' min logged', '#cardio'],
     ['Personal records', String(new Set(entries('prs').map((row) => row.exercise)).size) + ' exercises', '#prs'],
     ['Water today', format(totalFor('water', 'ounces')) + ' / ' + tracker.waterGoal + ' fl oz', '#water'],
-    ['Weight goal', state.goal ? format(fromKg(state.goal.current)) + ' → ' + format(fromKg(state.goal.target)) + ' ' + unit.value : 'Set a weight goal', '#metrics-view'],
+    ['Weight goal', state.goal ? format(fromKg(state.goal.current)) + ' → ' + format(fromKg(state.goal.target)) + ' ' + weightUnit.value : 'Set a weight goal', '#metrics-view'],
     ['Progress', entries('progress').length + ' check-ins', '#progress']
   ]
   const latest = sorted()
@@ -191,7 +199,7 @@ function renderLog(key) {
   const form = element('form', '', editor)
   const inputs = element('div', '', form)
   inputs.className = 'entry-fields'
-  for (const field of config.fields) control(inputs, field)
+  for (const field of config.fields()) control(inputs, field)
   form.elements.date.value = today()
   element('button', 'Save entry', form)
   form.addEventListener('submit', async (event) => {
@@ -200,6 +208,8 @@ function renderLog(key) {
     button.disabled = true
     const row = Object.fromEntries(new FormData(form))
     try {
+      if (config.weightField && row[config.weightField]) row[config.weightField] = String(asKg(Number(row[config.weightField])))
+      if (config.distanceField && row[config.distanceField]) row[config.distanceField] = String(asKm(Number(row[config.distanceField])))
       let photo = null
       if (row.photo?.size) photo = await downscalePhoto(row.photo)
       delete row.photo
@@ -492,6 +502,10 @@ function sessionEditor(host, sessions, session) {
 }
 
 document.addEventListener('forge:metrics', dashboard)
+document.addEventListener('forge:units', () => {
+  for (const key of ['training-log', 'cardio', 'prs', 'progress']) renderLog(key)
+  dashboard()
+})
 document.addEventListener('forge:clear', () => {
   tracker = initialTracker()
   selectedWeek = 1

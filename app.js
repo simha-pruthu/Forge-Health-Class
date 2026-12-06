@@ -76,23 +76,28 @@ const units = {
 }
 const sumKinds = new Set(['distance', 'activity', 'energy'])
 const replaceKinds = new Set(['sleep', 'steps'])
-let state = { goal: null, metrics: [], demo: false }
+let state = { goal: null, metrics: [], demo: false, units: { weight: 'lb', distance: 'km' } }
 let legacyMetrics = []
 try {
   const saved = JSON.parse(localStorage.getItem(storageKey))
   if (saved) {
     state.goal = saved.goal ?? null
     state.demo = Boolean(saved.demo)
+    state.units = { weight: saved.units?.weight || 'lb', distance: saved.units?.distance || 'km' }
     if (Array.isArray(saved.metrics)) legacyMetrics = saved.metrics
   }
 } catch {}
 
-function save(message) {
+function savePrefs(message) {
   try {
-    localStorage.setItem(storageKey, JSON.stringify({ goal: state.goal, demo: state.demo }))
+    localStorage.setItem(storageKey, JSON.stringify({ goal: state.goal, demo: state.demo, units: state.units }))
   } catch {
-    message += ' Browser storage is unavailable or full. Changes are available for this session.'
+    if (message != null) message += ' Browser storage is unavailable or full. Changes are available for this session.'
   }
+  return message
+}
+function save(message) {
+  message = savePrefs(message)
   setStatus(message)
   render()
 }
@@ -138,7 +143,7 @@ async function initMetrics() {
       state.metrics = stored
     } else if (legacyMetrics.length) {
       state.metrics = mergeMetrics([], legacyMetrics).metrics
-      try { localStorage.setItem(storageKey, JSON.stringify({ goal: state.goal, demo: state.demo })) } catch {}
+      savePrefs()
       persistMetrics()
     }
   } catch {
@@ -324,28 +329,42 @@ function readCsv(text, source) {
 const goalForm = $('goals')
 const current = goalForm.elements.current
 const target = goalForm.elements.target
-const unit = goalForm.elements.unit
-const asKg = (value) => value * (unit.value === 'lb' ? .45359237 : 1)
-const fromKg = (value) => value / (unit.value === 'lb' ? .45359237 : 1)
+const weightUnit = $('weight-unit')
+const distanceUnit = $('distance-unit')
+const asKg = (value) => value * (weightUnit.value === 'lb' ? .45359237 : 1)
+const fromKg = (value) => value / (weightUnit.value === 'lb' ? .45359237 : 1)
+const asKm = (value) => value * (distanceUnit.value === 'mi' ? 1.609344 : 1)
+const fromKm = (value) => value / (distanceUnit.value === 'mi' ? 1.609344 : 1)
 const format = (value) => Number(value.toFixed(1)).toLocaleString()
-let oldUnit = unit.value
+let oldWeightUnit = weightUnit.value
 function fillGoal() {
-  unit.value = state.goal?.unit || 'lb'
-  oldUnit = unit.value
   current.value = state.goal ? fromKg(state.goal.current).toFixed(1) : ''
   target.value = state.goal ? fromKg(state.goal.target).toFixed(1) : ''
 }
-unit.addEventListener('change', () => {
-  const ratio = oldUnit === 'lb' ? .45359237 : 1 / .45359237
+function fillUnits() {
+  weightUnit.value = state.units.weight
+  distanceUnit.value = state.units.distance
+  oldWeightUnit = weightUnit.value
+}
+weightUnit.addEventListener('change', () => {
+  const ratio = oldWeightUnit === 'lb' ? .45359237 : 1 / .45359237
   for (const input of [current, target]) {
     if (input.value !== '') input.value = (Number(input.value) * ratio).toFixed(1)
   }
-  oldUnit = unit.value
+  oldWeightUnit = weightUnit.value
+  state.units.weight = weightUnit.value
+  savePrefs()
   render()
+  document.dispatchEvent(new Event('forge:units'))
+})
+distanceUnit.addEventListener('change', () => {
+  state.units.distance = distanceUnit.value
+  savePrefs()
+  document.dispatchEvent(new Event('forge:units'))
 })
 goalForm.addEventListener('submit', (event) => {
   event.preventDefault()
-  state.goal = { current: asKg(Number(current.value)), target: asKg(Number(target.value)), unit: unit.value }
+  state.goal = { current: asKg(Number(current.value)), target: asKg(Number(target.value)) }
   save('Weight goal saved.')
 })
 $('use-weight').addEventListener('click', () => {
@@ -402,12 +421,14 @@ $('import-form').addEventListener('submit', async (event) => {
 })
 $('clear').addEventListener('click', () => {
   if (!confirm('Clear your imports, goals, training plan, logs, and photos from this browser?')) return
-  state = { goal: null, metrics: [], demo: false }
+  state = { goal: null, metrics: [], demo: false, units: { weight: 'lb', distance: 'km' } }
   document.dispatchEvent(new Event('forge:clear'))
   try { localStorage.removeItem(storageKey) } catch {}
   fillGoal()
+  fillUnits()
   save('Saved data cleared.')
   idbClear('metrics').catch(() => {})
+  document.dispatchEvent(new Event('forge:units'))
 })
 $('demo').addEventListener('click', () => {
   if (state.metrics.length && !state.demo) {
@@ -438,7 +459,10 @@ function sorted() {
 }
 function display(item) {
   const weight = item.kind === 'weight'
-  return [format(weight ? fromKg(item.value) : item.value), weight ? unit.value : units[item.kind]].filter(Boolean).join(' ')
+  const distance = item.kind === 'distance'
+  const value = weight ? fromKg(item.value) : distance ? fromKm(item.value) : item.value
+  const suffix = weight ? weightUnit.value : distance ? distanceUnit.value : units[item.kind]
+  return [format(value), suffix].filter(Boolean).join(' ')
 }
 function element(tag, text, parent) {
   const node = document.createElement(tag)
@@ -457,8 +481,8 @@ function render() {
   $('use-weight').disabled = state.demo || !all.some((item) => item.kind === 'weight')
   const goal = state.goal
   $('goal-summary').textContent = goal ? (
-    'Saved: ' + format(fromKg(goal.current)) + ' → ' + format(fromKg(goal.target)) + ' ' + unit.value +
-    ' · ' + format(Math.abs(fromKg(goal.target - goal.current))) + ' ' + unit.value + ' from target'
+    'Saved: ' + format(fromKg(goal.current)) + ' → ' + format(fromKg(goal.target)) + ' ' + weightUnit.value +
+    ' · ' + format(Math.abs(fromKg(goal.target - goal.current))) + ' ' + weightUnit.value + ' from target'
   ) : 'Enter your current and target weight to track the gap.'
   $('metrics').replaceChildren()
   if (!latest.size) element('p', 'Import an export file or load sample data to see measurements.', $('metrics'))
@@ -513,6 +537,7 @@ function renderLibrary() {
   if (!library.children.length) element('p', 'No exercises match that search.', library)
 }
 $('exercise-search').addEventListener('input', renderLibrary)
+fillUnits()
 fillGoal()
 updateSource()
 renderLibrary()
