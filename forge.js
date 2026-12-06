@@ -343,7 +343,10 @@ function renderPlanner() {
     const phases = template === 'Original Forge · 21 weeks'
       ? Object.fromEntries(Array.from({ length: Number(weeks) }, (_, index) => [index + 1, phase(index + 1)]))
       : reset ? {} : tracker.plan?.phases || {}
-    tracker.plan = { weeks, template, start, sessions, phases, overrides: reset ? {} : tracker.plan?.overrides || {} }
+    const overrides = reset ? {} : Object.fromEntries(
+      Object.entries(tracker.plan?.overrides || {}).filter(([week]) => Number(week) <= Number(weeks))
+    )
+    tracker.plan = { weeks, template, start, sessions, phases, overrides }
     if (reset) selectedWeek = 1
     storeTracker('Workout plan saved.')
     renderPlanner()
