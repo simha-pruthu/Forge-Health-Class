@@ -33,17 +33,19 @@ function route() {
 }
 window.addEventListener('hashchange', route)
 
-function control(form, config) {
+function control(form, config, value) {
   const [name, label, type, options] = config
   const wrapper = element('label', label, form)
   const field = element(Array.isArray(type) ? 'select' : 'input', '', wrapper)
   field.name = name
   if (Array.isArray(type)) {
-    for (const value of type) element('option', value, field).value = value
+    const choices = value != null && value !== '' && !type.includes(value) ? [...type, value] : type
+    for (const choice of choices) element('option', choice, field).value = choice
   } else {
     field.type = type
   }
   Object.assign(field, options)
+  if (value != null) field.value = value
   return field
 }
 
@@ -430,10 +432,7 @@ function sessionEditor(host, sessions, session) {
   const form = element('form', '', host)
   const fields = element('div', '', form)
   fields.className = session ? '' : 'entry-fields'
-  for (const field of sessionFields) {
-    const input = control(fields, field)
-    if (session) input.value = session[field[0]]
-  }
+  for (const field of sessionFields) control(fields, field, session?.[field[0]])
   element('button', session ? 'Save changes' : 'Add session', form)
   if (session) {
     const remove = element('button', 'Remove', form)

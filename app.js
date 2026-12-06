@@ -312,7 +312,7 @@ $('filter').addEventListener('change', render)
 $('series').addEventListener('change', render)
 
 const exercises = {
-  'Lower body': ['Goblet squat', 'Barbell back squat', 'Romanian deadlift', 'Reverse lunge', 'Step-up', 'Leg press', 'Standing calf raise', 'Glute bridge'],
+  'Lower body': ['Goblet squat', 'Barbell back squat', 'Back Squat', 'Romanian deadlift', 'Deadlift', 'Reverse lunge', 'Step-up', 'Leg press', 'Standing calf raise', 'Glute bridge'],
   Push: ['Push-up', 'Dumbbell bench press', 'Barbell bench press', 'Dumbbell shoulder press', 'Lateral raise', 'Cable triceps pushdown'],
   Pull: ['Pull-up', 'Lat pulldown', 'One-arm dumbbell row', 'Seated cable row', 'Face pull', 'Dumbbell biceps curl'],
   Core: ['Front plank', 'Side plank', 'Dead bug', 'Bird dog', 'Pallof press', 'Suitcase carry'],
