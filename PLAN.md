@@ -6,6 +6,14 @@ Branch for all work: `feat/forge-v2` (created from `fix/test-report-bugs`).
 
 ---
 
+## Already done outside the code (do NOT redo)
+
+- Supabase project `forge` exists: URL `https://ebqoahggphcivwqfqzas.supabase.co`, region us-east-1.
+- Database schema is ALREADY APPLIED (migration `forge_v2_schema`): tables `profiles, connections, daily_metrics, plans, workout_logs, cardio_logs, pr_logs, meals, water_logs, checkins, chat_messages, ai_usage`, all with RLS (`user_id = auth.uid()`, profiles by `id`), columns default `user_id` to `auth.uid()`, trigger `on_auth_user_created` creates the profile, private storage bucket `user-photos` (files must live under `<user_id>/...`). Units stored canonical: `load_kg`, `distance_km`, `weight_kg`, water in `ml`.
+- In Phase 2: generate TypeScript types from this live schema (Supabase CLI `supabase gen types` or by reading the tables) and save the SQL into `supabase/migrations/` for reference only. Do not create conflicting tables. If a column is missing, write a NEW additive migration and tell the user to run it (or ask Claude chat to apply it).
+- Auth providers are ALREADY CONFIGURED in Supabase: **GitHub** and **Google** (Google is Internal to the columbia.edu org: only Columbia Google accounts can sign in; label the button "Continue with Google (Columbia)"). Site URL `http://localhost:3000`, redirect allow-list `http://localhost:3000/**`. Auth callback route in the app must be `/auth/callback`.
+- Use the publishable key (`NEXT_PUBLIC_SUPABASE_ANON_KEY`). **No service-role key** in this project: all server routes use the signed-in user's session (RLS does the security). Remove `SUPABASE_SERVICE_ROLE_KEY` from env lists.
+
 ## 0. Product in one line
 
 Forge is a fitness command center: sign in with Google or GitHub, connect your health apps, get an AI-built plan, log training and food, and ask an AI coach questions about your own data.
@@ -149,7 +157,6 @@ Also: "Rebuild my plan with AI" button in Train.
 ```
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
-SUPABASE_SERVICE_ROLE_KEY=
 OPENAI_API_KEY=
 OPENAI_MODEL=
 OPENAI_VISION_MODEL=
