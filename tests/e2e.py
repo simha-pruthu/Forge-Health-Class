@@ -83,7 +83,10 @@ with sync_playwright() as p:
     sleep = [c for c in m if c.startswith('Sleep')]
     log(F, 'Apple sleep card shows a whole night (expect ~2.6 hr asleep)', sleep and '2.' in sleep[0], sleep)
     steps = [c for c in m if c.startswith('Step')]
-    log(F, 'Steps card shows a daily total (not one 10-min sample)', steps and '1,602' in steps[0], steps)
+    # iPhone (812) and Watch (790) both logged steps for the same 10-min window; the fix
+    # prefers the higher-total device for the day instead of summing both (which would
+    # double-count the same walk), so the correct daily total is 812, not 1,602.
+    log(F, 'Steps card prefers one device per day instead of summing iPhone + Watch', steps and '812' in steps[0] and '1,602' not in steps[0], steps)
     page.set_input_files('#files', FX + 'export.xml'); page.click('#import-form button'); page.wait_for_timeout(300)
     log(F, 'Re-import dedupes', status(page).startswith('0 new'), status(page))
     page.click('#use-weight')

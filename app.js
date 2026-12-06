@@ -74,8 +74,8 @@ const units = {
   steps: 'steps', heart: 'bpm', resting: 'bpm', hrv: 'ms', recovery: '%', strain: '',
   sleep: 'hr', distance: 'km', activity: 'min', energy: 'kcal'
 }
-const sumKinds = new Set(['steps', 'distance', 'activity', 'energy'])
-const replaceKinds = new Set(['sleep'])
+const sumKinds = new Set(['distance', 'activity', 'energy'])
+const replaceKinds = new Set(['sleep', 'steps'])
 let state = { goal: null, metrics: [], demo: false }
 let legacyMetrics = []
 try {
@@ -163,8 +163,23 @@ function metric(source, kind, date, value, detail = '') {
 }
 
 const appleTypes = {
-  BodyMass: 'weight', StepCount: 'steps', HeartRate: 'heart',
+  BodyMass: 'weight', HeartRate: 'heart',
   RestingHeartRate: 'resting', HeartRateVariabilitySDNN: 'hrv', ActiveEnergyBurned: 'energy'
+}
+function preferredSteps(samples) {
+  const bySourceAndDate = new Map()
+  for (const sample of samples) {
+    const key = sample.date + '|' + sample.sourceName
+    const existing = bySourceAndDate.get(key)
+    if (existing) existing.value += sample.value
+    else bySourceAndDate.set(key, { date: sample.date, value: sample.value })
+  }
+  const bestByDate = new Map()
+  for (const entry of bySourceAndDate.values()) {
+    const best = bestByDate.get(entry.date)
+    if (!best || entry.value > best.value) bestByDate.set(entry.date, entry)
+  }
+  return [...bestByDate.values()]
 }
 function mergeNights(segments) {
   const sorted = [...segments].sort((a, b) => a.start - b.start)
@@ -197,6 +212,7 @@ function apple(text) {
   const source = 'Apple Health'
   const result = []
   const sleepSegments = []
+  const stepSamples = []
   for (const record of xml.querySelectorAll('Record, Workout')) {
     const get = (key) => record.getAttribute(key)
     const unit = get('unit')
@@ -218,10 +234,15 @@ function apple(text) {
       if (Number.isFinite(start) && Number.isFinite(end) && end > start) sleepSegments.push({ start, end, endDate: get('endDate') })
       continue
     }
+    if (type === 'StepCount') {
+      const value = number(get('value'))
+      if (Number.isFinite(value) && value >= 0) stepSamples.push({ date: String(date).slice(0, 10), sourceName: get('sourceName') || '', value })
+      continue
+    }
     const kind = appleTypes[type]
     if (!kind) continue
     const factors = {
-      weight: { lb: .45359237, kg: 1, g: .001 }, steps: { count: 1 },
+      weight: { lb: .45359237, kg: 1, g: .001 },
       heart: { 'count/min': 1, bpm: 1 }, resting: { 'count/min': 1, bpm: 1 },
       hrv: { ms: 1, s: 1000 }, energy: { kcal: 1, Cal: 1, kJ: 1 / 4.184 }
     }
@@ -229,6 +250,9 @@ function apple(text) {
   }
   for (const night of mergeNights(sleepSegments)) {
     result.push(metric(source, 'sleep', night.endDate, night.hours))
+  }
+  for (const entry of preferredSteps(stepSamples)) {
+    result.push(metric(source, 'steps', entry.date, entry.value))
   }
   return result.filter(Boolean)
 }
