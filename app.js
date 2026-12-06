@@ -314,7 +314,7 @@ function readCsv(text, source) {
     ]
     return columnsToImport.map(([kind, column, factor]) => {
       const isWorkout = Boolean(get('workout start time'))
-      if (kind === 'sleep' && get('nap?')?.toLowerCase() === 'true') return null
+      if (kind === 'sleep' && (get('nap') ?? get('nap?'))?.toLowerCase() === 'true') return null
       const metricDate = isWorkout ? get('workout start time') : date
       return metric(source, kind, metricDate, value(column) * factor, isWorkout ? get('activity name') : '')
     }).filter(Boolean)
