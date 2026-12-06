@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE HealthData [ <!ELEMENT HealthData ANY> ]>
+<HealthData locale="en_US">
+ <ExportDate value="2026-12-05 10:00:00 -0500"/>
+ <Record type="HKQuantityTypeIdentifierBodyMass" sourceName="Scale" unit="lb" creationDate="2026-12-01 07:00:00 -0500" startDate="2026-12-01 07:00:00 -0500" endDate="2026-12-01 07:00:00 -0500" value="181.2"/>
+ <Record type="HKQuantityTypeIdentifierBodyMass" sourceName="Scale" unit="lb" creationDate="2026-12-04 07:00:00 -0500" startDate="2026-12-04 07:00:00 -0500" endDate="2026-12-04 07:00:00 -0500" value="179.8"/>
+ <Record type="HKQuantityTypeIdentifierStepCount" sourceName="iPhone" unit="count" startDate="2026-12-04 09:00:00 -0500" endDate="2026-12-04 09:10:00 -0500" value="812"/>
+ <Record type="HKQuantityTypeIdentifierStepCount" sourceName="Watch" unit="count" startDate="2026-12-04 09:00:00 -0500" endDate="2026-12-04 09:10:00 -0500" value="790"/>
+ <Record type="HKQuantityTypeIdentifierHeartRate" sourceName="Watch" unit="count/min" startDate="2026-12-04 09:05:00 -0500" endDate="2026-12-04 09:05:00 -0500" value="112"/>
+ <Record type="HKQuantityTypeIdentifierRestingHeartRate" sourceName="Watch" unit="count/min" startDate="2026-12-04 00:00:00 -0500" endDate="2026-12-04 23:59:00 -0500" value="54"/>
+ <Record type="HKQuantityTypeIdentifierHeartRateVariabilitySDNN" sourceName="Watch" unit="ms" startDate="2026-12-04 03:00:00 -0500" endDate="2026-12-04 03:01:00 -0500" value="61.5"/>
+ <Record type="HKQuantityTypeIdentifierActiveEnergyBurned" sourceName="Watch" unit="Cal" startDate="2026-12-04 09:00:00 -0500" endDate="2026-12-04 09:10:00 -0500" value="45.3"/>
+ <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Watch" startDate="2026-12-03 23:30:00 -0500" endDate="2026-12-04 01:00:00 -0500" value="HKCategoryValueSleepAnalysisAsleepCore"/>
+ <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Watch" startDate="2026-12-04 01:00:00 -0500" endDate="2026-12-04 01:40:00 -0500" value="HKCategoryValueSleepAnalysisAsleepDeep"/>
+ <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Watch" startDate="2026-12-04 06:10:00 -0500" endDate="2026-12-04 06:35:00 -0500" value="HKCategoryValueSleepAnalysisAsleepREM"/>
+ <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Watch" startDate="2026-12-03 23:00:00 -0500" endDate="2026-12-04 06:40:00 -0500" value="HKCategoryValueSleepAnalysisInBed"/>
+ <Workout workoutActivityType="HKWorkoutActivityTypeRunning" duration="31.5" durationUnit="min" sourceName="Watch" startDate="2026-12-04 17:00:00 -0500" endDate="2026-12-04 17:31:30 -0500">
+  <WorkoutStatistics type="HKQuantityTypeIdentifierDistanceWalkingRunning" startDate="2026-12-04 17:00:00 -0500" endDate="2026-12-04 17:31:30 -0500" sum="3.12" unit="mi"/>
+ </Workout>
+</HealthData>
