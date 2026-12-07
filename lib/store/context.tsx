@@ -1,23 +1,16 @@
 "use client"
 
 import * as React from "react"
+import type { User } from "@supabase/supabase-js"
+import { toast } from "sonner"
 
-import type { DailyMetric, RawMetric } from "@/lib/parsers/types"
-import { aggregateDaily } from "@/lib/parsers/aggregate"
-import { newId } from "@/lib/new-id"
+import type { RawMetric } from "@/lib/parsers/types"
+import { guestRepo } from "@/lib/data/guest-repo"
+import { createSupabaseRepo } from "@/lib/data/supabase-repo"
+import type { ForgeRepo, LogKind } from "@/lib/data/types"
 import { buildPlan } from "@/lib/plan"
+import { createClient } from "@/lib/supabase/client"
 
-import {
-  clearAllForgeData,
-  deletePhoto,
-  getPhoto,
-  loadForgeData,
-  putPhoto,
-  saveLogs,
-  saveMetrics,
-  savePlan,
-  saveProfile,
-} from "./db"
 import type {
   CardioLog,
   Checkin,
@@ -31,113 +24,175 @@ import type {
   WorkoutLog,
 } from "./types"
 
-type LogKind = keyof Logs
-
 interface ForgeStore extends ForgeData {
   loading: boolean
+  user: User | null
   setUnits: (units: Profile["units"]) => void
   setGoal: (goal: Goal | null) => void
   setWaterGoalMl: (ml: number) => void
   addWorkout: (entry: Omit<WorkoutLog, "id">) => void
   addCardio: (entry: Omit<CardioLog, "id">) => void
-  /** Returns true if this beats the previous best for the exercise (for confetti). */
-  addPr: (entry: Omit<PrLog, "id">) => boolean
+  /** Resolves true if this beats the previous best for the exercise (for confetti). */
+  addPr: (entry: Omit<PrLog, "id">) => Promise<boolean>
   addMeal: (entry: Omit<Meal, "id">) => void
   addWater: (ml: number, date: string) => void
-  addCheckin: (entry: Omit<Checkin, "id" | "hasPhoto">, photo?: Blob) => void
+  addCheckin: (entry: Omit<Checkin, "id" | "hasPhoto">, photo?: Blob) => Promise<void>
   removeEntry: (kind: LogKind, id: string) => void
+  getPhotoUrl: (id: string) => Promise<string | null>
   createOrUpdatePlan: (weeks: number, template: string, start: string) => void
   toggleCustomizeWeek: (week: number) => void
   updatePlanSessions: (target: "repeating" | number, sessions: Session[]) => void
-  importMetrics: (raw: RawMetric[]) => number
+  importMetrics: (raw: RawMetric[]) => Promise<number>
   clearAll: () => void
+  refresh: () => void
 }
 
 const ForgeContext = React.createContext<ForgeStore | null>(null)
 
-export function ForgeProvider({ children }: { children: React.ReactNode }) {
+export function ForgeProvider({
+  children,
+  initialUser,
+}: {
+  children: React.ReactNode
+  initialUser: User | null
+}) {
+  const [user, setUser] = React.useState<User | null>(initialUser)
   const [data, setData] = React.useState<ForgeData | null>(null)
+  const supabase = React.useMemo(() => createClient(), [])
+  const repo: ForgeRepo = React.useMemo(
+    () => (user ? createSupabaseRepo(supabase, user.id) : guestRepo),
+    [user, supabase]
+  )
 
   React.useEffect(() => {
-    loadForgeData().then(setData)
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null)
+    })
+    return () => subscription.unsubscribe()
+  }, [supabase])
+
+  React.useEffect(() => {
+    // Shows the loading skeleton again while switching backends (guest <-> signed in).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setData(null)
+    repo.load().then(setData)
+  }, [repo])
+
+  const setLogs = React.useCallback((mutate: (logs: Logs) => Logs) => {
+    setData((prev) => (prev ? { ...prev, logs: mutate(prev.logs) } : prev))
   }, [])
 
-  const update = React.useCallback(
-    <K extends keyof ForgeData>(key: K, value: ForgeData[K], persist: (v: ForgeData[K]) => unknown) => {
-      setData((prev) => (prev ? { ...prev, [key]: value } : prev))
-      void persist(value)
+  const addEntry = React.useCallback(
+    function addEntry<K extends LogKind>(
+      kind: K,
+      optimistic: Logs[K][number],
+      insert: () => Promise<Logs[K][number]>
+    ) {
+      setLogs((logs) => ({ ...logs, [kind]: [optimistic, ...logs[kind]] }) as Logs)
+      insert()
+        .then((saved) => {
+          setLogs(
+            (logs) =>
+              ({
+                ...logs,
+                [kind]: logs[kind].map((r) => (r.id === optimistic.id ? saved : r)),
+              }) as Logs
+          )
+        })
+        .catch(() => {
+          setLogs((logs) => ({ ...logs, [kind]: logs[kind].filter((r) => r.id !== optimistic.id) }) as Logs)
+          toast.error("That entry could not be saved. Check your connection and try again.")
+        })
     },
-    []
+    [setLogs]
   )
 
   const store = React.useMemo<ForgeStore | null>(() => {
     if (!data) return null
 
-    const withLogs = (mutate: (logs: Logs) => Logs) => update("logs", mutate(data.logs), saveLogs)
+    const tempId = () => `temp-${Math.random().toString(36).slice(2)}`
 
     return {
       ...data,
       loading: false,
+      user,
 
-      setUnits: (units) => update("profile", { ...data.profile, units }, saveProfile),
-      setGoal: (goal) => update("profile", { ...data.profile, goal }, saveProfile),
-      setWaterGoalMl: (ml) => update("profile", { ...data.profile, waterGoalMl: ml }, saveProfile),
+      setUnits: (units) => {
+        setData((prev) => (prev ? { ...prev, profile: { ...prev.profile, units } } : prev))
+        void repo.saveProfile({ ...data.profile, units })
+      },
+      setGoal: (goal) => {
+        setData((prev) => (prev ? { ...prev, profile: { ...prev.profile, goal } } : prev))
+        void repo.saveProfile({ ...data.profile, goal })
+      },
+      setWaterGoalMl: (ml) => {
+        setData((prev) => (prev ? { ...prev, profile: { ...prev.profile, waterGoalMl: ml } } : prev))
+        void repo.saveProfile({ ...data.profile, waterGoalMl: ml })
+      },
 
       addWorkout: (entry) =>
-        withLogs((logs) => ({ ...logs, workouts: [{ ...entry, id: newId() }, ...logs.workouts] })),
-      addCardio: (entry) =>
-        withLogs((logs) => ({ ...logs, cardio: [{ ...entry, id: newId() }, ...logs.cardio] })),
-      addPr: (entry) => {
+        addEntry("workouts", { ...entry, id: tempId() }, () => repo.insertWorkout(entry)),
+      addCardio: (entry) => addEntry("cardio", { ...entry, id: tempId() }, () => repo.insertCardio(entry)),
+      addPr: async (entry) => {
         const best = Math.max(0, ...data.logs.prs.filter((p) => p.exercise === entry.exercise).map((p) => p.loadKg))
-        withLogs((logs) => ({ ...logs, prs: [{ ...entry, id: newId() }, ...logs.prs] }))
+        addEntry("prs", { ...entry, id: tempId() }, () => repo.insertPr(entry))
         return entry.loadKg > best
       },
-      addMeal: (entry) => withLogs((logs) => ({ ...logs, meals: [{ ...entry, id: newId() }, ...logs.meals] })),
-      addWater: (ml, date) =>
-        withLogs((logs) => ({ ...logs, water: [{ id: newId(), date, ml }, ...logs.water] })),
-      addCheckin: (entry, photo) => {
-        const id = newId()
-        if (photo) void putPhoto(id, photo)
-        withLogs((logs) => ({
-          ...logs,
-          checkins: [{ ...entry, id, hasPhoto: Boolean(photo) }, ...logs.checkins],
-        }))
+      addMeal: (entry) => addEntry("meals", { ...entry, id: tempId() }, () => repo.insertMeal(entry)),
+      addWater: (ml, date) => addEntry("water", { id: tempId(), date, ml }, () => repo.insertWater({ date, ml })),
+      addCheckin: async (entry, photo) => {
+        addEntry("checkins", { ...entry, id: tempId(), hasPhoto: Boolean(photo) }, () =>
+          repo.insertCheckin(entry, photo)
+        )
       },
       removeEntry: (kind, id) => {
-        const row = (data.logs[kind] as { id: string }[]).find((r) => r.id === id)
-        if (kind === "checkins" && (row as Checkin | undefined)?.hasPhoto) void deletePhoto(id)
-        withLogs((logs) => ({ ...logs, [kind]: (logs[kind] as { id: string }[]).filter((r) => r.id !== id) }))
+        setLogs((logs) => ({ ...logs, [kind]: logs[kind].filter((r) => r.id !== id) }) as Logs)
+        void repo.deleteEntry(kind, id)
       },
+      getPhotoUrl: (id) => repo.getPhotoUrl(id),
 
-      createOrUpdatePlan: (weeks, template, start) =>
-        update("plan", buildPlan(data.plan, weeks, template, start), savePlan),
+      createOrUpdatePlan: (weeks, template, start) => {
+        const optimistic = buildPlan(data.plan, weeks, template, start)
+        setData((prev) => (prev ? { ...prev, plan: optimistic } : prev))
+        void repo.savePlan(optimistic).then((saved) => {
+          if (saved) setData((prev) => (prev ? { ...prev, plan: saved } : prev))
+        })
+      },
       toggleCustomizeWeek: (week) => {
         if (!data.plan) return
         const overrides = { ...data.plan.overrides }
         if (Object.hasOwn(overrides, week)) delete overrides[week]
         else overrides[week] = data.plan.sessions.map((s) => ({ ...s }))
-        update("plan", { ...data.plan, overrides }, savePlan)
+        const next = { ...data.plan, overrides }
+        setData((prev) => (prev ? { ...prev, plan: next } : prev))
+        void repo.savePlan(next)
       },
       updatePlanSessions: (target, sessions) => {
         if (!data.plan) return
-        if (target === "repeating") {
-          update("plan", { ...data.plan, sessions }, savePlan)
-        } else {
-          update("plan", { ...data.plan, overrides: { ...data.plan.overrides, [target]: sessions } }, savePlan)
-        }
+        const next =
+          target === "repeating"
+            ? { ...data.plan, sessions }
+            : { ...data.plan, overrides: { ...data.plan.overrides, [target]: sessions } }
+        setData((prev) => (prev ? { ...prev, plan: next } : prev))
+        void repo.savePlan(next)
       },
 
-      importMetrics: (raw) => {
-        const { metrics, added } = aggregateDaily(data.metrics, raw)
-        update("metrics", metrics as DailyMetric[], saveMetrics)
+      importMetrics: async (raw) => {
+        const { metrics, added } = await repo.mergeMetrics(data.metrics, raw)
+        setData((prev) => (prev ? { ...prev, metrics } : prev))
         return added
       },
 
       clearAll: () => {
-        void clearAllForgeData(data.logs).then(() => loadForgeData().then(setData))
+        void repo.clearAll(data.logs).then(() => repo.load().then(setData))
+      },
+      refresh: () => {
+        void repo.load().then(setData)
       },
     }
-  }, [data, update])
+  }, [data, user, repo, setLogs, addEntry])
 
   return <ForgeContext.Provider value={store}>{children}</ForgeContext.Provider>
 }
@@ -151,5 +206,3 @@ export function useForge(): ForgeStore {
 export function useForgeMaybe(): ForgeStore | null {
   return React.useContext(ForgeContext)
 }
-
-export { getPhoto }

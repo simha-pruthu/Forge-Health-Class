@@ -40,10 +40,10 @@ export function PrLogger() {
     <div className="flex flex-col gap-4">
       <form
         className="grid gap-3 sm:grid-cols-2"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault()
           if (!weight || !reps) return
-          const isNewBest = addPr({ date, exercise, loadKg: toKg(Number(weight)), reps: Number(reps) })
+          const isNewBest = await addPr({ date, exercise, loadKg: toKg(Number(weight)), reps: Number(reps) })
           if (isNewBest) confetti({ particleCount: 120, spread: 70, origin: { y: 0.6 } })
           setWeight("")
           setReps("")

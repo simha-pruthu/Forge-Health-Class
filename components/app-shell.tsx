@@ -7,11 +7,14 @@ import { Search } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import { GuestImportBanner } from "@/components/guest-import-banner"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { navItems } from "@/lib/nav-items"
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
+
+  if (pathname === "/login") return <>{children}</>
 
   return (
     <div className="flex min-h-screen">
@@ -68,7 +71,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-6 pb-24 md:px-6 md:pb-6">{children}</main>
+        <main className="flex-1 px-4 py-6 pb-24 md:px-6 md:pb-6">
+          <GuestImportBanner />
+          {children}
+        </main>
 
         <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t border-border bg-background/95 backdrop-blur md:hidden">
           {navItems.map((item) => {

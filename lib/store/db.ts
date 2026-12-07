@@ -42,6 +42,7 @@ export async function loadForgeData(): Promise<ForgeData> {
   }
 }
 
+export const getLogs = () => get<Logs>(KEYS.logs, forgeDb).then((logs) => logs ?? defaultLogs)
 export const saveProfile = (profile: Profile) => set(KEYS.profile, profile, forgeDb)
 export const savePlan = (plan: ForgeData["plan"]) => set(KEYS.plan, plan, forgeDb)
 export const saveLogs = (logs: Logs) => set(KEYS.logs, logs, forgeDb)

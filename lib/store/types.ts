@@ -23,6 +23,8 @@ export interface Session {
 }
 
 export interface Plan {
+  /** Only set once persisted to Supabase; the guest/IndexedDB backend ignores it. */
+  id?: string
   weeks: number
   template: string
   start: string

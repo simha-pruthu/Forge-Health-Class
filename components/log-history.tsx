@@ -5,7 +5,7 @@ import Image from "next/image"
 import { Trash2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { getPhoto } from "@/lib/store/context"
+import { useForge } from "@/lib/store/context"
 
 export interface LogHistoryItem {
   id: string
@@ -60,19 +60,22 @@ export function LogHistory({
 }
 
 function PhotoThumb({ id }: { id: string }) {
+  const { getPhotoUrl } = useForge()
   const [src, setSrc] = React.useState<string | null>(null)
 
   React.useEffect(() => {
-    let url: string | null = null
-    getPhoto(id).then((blob) => {
-      if (!blob) return
-      url = URL.createObjectURL(blob)
+    let cancelled = false
+    let objectUrl: string | null = null
+    getPhotoUrl(id).then((url) => {
+      if (cancelled) return
+      if (url?.startsWith("blob:")) objectUrl = url
       setSrc(url)
     })
     return () => {
-      if (url) URL.revokeObjectURL(url)
+      cancelled = true
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
-  }, [id])
+  }, [id, getPhotoUrl])
 
   if (!src) return <div className="size-14 shrink-0 rounded-md bg-muted" />
   return (
