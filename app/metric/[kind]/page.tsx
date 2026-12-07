@@ -6,6 +6,7 @@ import { ForgeGate } from "@/components/forge-gate"
 import { MetricDetail } from "@/components/forged"
 import { useAskForge } from "@/lib/ask-forge/context"
 import { useForge } from "@/lib/store/context"
+import { SuggestedChips } from "@/components/suggestions/suggested-chips"
 
 const definitions: Record<string, { name: string; unit: string; metric: string }> = {
   recovery: { name: "Recovery", unit: "%", metric: "recovery" },
@@ -43,6 +44,7 @@ function MetricContent({ kind }: { kind: string }) {
       takeaway={takeaway}
       points={points.length ? points : [0, 0, 0, 0, 0, 0, 0]}
       onAsk={() => setOpen(true)}
+      suggestions={<SuggestedChips surface="metric" count={3}/>}
     />
   )
 }
