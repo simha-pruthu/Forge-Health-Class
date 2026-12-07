@@ -7,6 +7,7 @@ import { CommandPalette } from "@/components/command-palette";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { ForgeProvider } from "@/lib/store/context";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -32,11 +33,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <ThemeProvider>
-          <TooltipProvider>
-            <AppShell>{children}</AppShell>
-            <CommandPalette />
-            <Toaster position="bottom-center" duration={4000} />
-          </TooltipProvider>
+          <ForgeProvider>
+            <TooltipProvider>
+              <AppShell>{children}</AppShell>
+              <CommandPalette />
+              <Toaster position="bottom-center" duration={4000} />
+            </TooltipProvider>
+          </ForgeProvider>
         </ThemeProvider>
       </body>
     </html>
