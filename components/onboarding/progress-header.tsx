@@ -3,7 +3,6 @@
 import { ChevronLeft } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { Progress } from "@/components/ui/progress"
 
 export function ProgressHeader({
   step,
@@ -30,7 +29,9 @@ export function ProgressHeader({
           Step {step} of {totalSteps}
         </span>
       </div>
-      <Progress value={(step / totalSteps) * 100} />
+      <div className="onboarding-progress-segments" role="progressbar" aria-label="Onboarding progress" aria-valuemin={1} aria-valuemax={totalSteps} aria-valuenow={step}>
+        {Array.from({ length: totalSteps }, (_, index) => <span key={index} className={index < step ? "complete" : ""} />)}
+      </div>
       <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
     </div>
   )

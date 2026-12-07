@@ -4,6 +4,7 @@ import { motion } from "motion/react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
+import { Activity, LockKeyhole, Sparkles } from "lucide-react"
 
 export function StepWelcome({
   name,
@@ -30,6 +31,11 @@ export function StepWelcome({
         A few quick questions, then Forge builds you a training plan from your goal and whatever
         health data you connect.
       </p>
+      <div className="onboarding-promises">
+        <span><Activity size={16}/>A plan shaped around your schedule</span>
+        <span><Sparkles size={16}/>Insights grounded in your own data</span>
+        <span><LockKeyhole size={16}/>Your data stays in your account</span>
+      </div>
       <Button onClick={onNext} className="mt-2">
         Let&apos;s go
       </Button>

@@ -8,6 +8,8 @@ import { ProgressHeader } from "@/components/onboarding/progress-header"
 import { StepConnect } from "@/components/onboarding/step-connect"
 import { StepDone } from "@/components/onboarding/step-done"
 import { StepGoal } from "@/components/onboarding/step-goal"
+import { StepGear } from "@/components/onboarding/step-gear"
+import { StepRhythm } from "@/components/onboarding/step-rhythm"
 import { StepWelcome } from "@/components/onboarding/step-welcome"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -22,8 +24,8 @@ import { defaultOnboardingAnswers, type OnboardingAnswers } from "@/lib/onboardi
 import { createClient } from "@/lib/supabase/client"
 import { useForgeMaybe } from "@/lib/store/context"
 
-const TOTAL_STEPS = 5
-const titles = ["Welcome", "Your goal", "Connect your apps", "Your AI plan", "Done"]
+const TOTAL_STEPS = 7
+const titles = ["Welcome", "Your goal", "Your rhythm", "Your setup", "Connect your apps", "Your AI plan", "Ready"]
 
 export default function OnboardingPage() {
   const store = useForgeMaybe()
@@ -96,15 +98,19 @@ export default function OnboardingPage() {
         <StepGoal
           answers={answers}
           onChange={(patch) => setAnswers((a) => ({ ...a, ...patch }))}
-          onNext={() => void finishGoalStep()}
+          onNext={next}
         />
       )}
 
-      {step === 3 && <StepConnect onNext={next} />}
+      {step === 3 && <StepRhythm answers={answers} onChange={(patch) => setAnswers((a) => ({ ...a, ...patch }))} onNext={next} />}
 
-      {step === 4 && <AiPlanBuilderStep answers={answers} onSaved={next} />}
+      {step === 4 && <StepGear answers={answers} onChange={(patch) => setAnswers((a) => ({ ...a, ...patch }))} onNext={() => void finishGoalStep()} />}
 
-      {step === 5 && <StepDone onFinish={() => void finish()} />}
+      {step === 5 && <StepConnect onNext={next} />}
+
+      {step === 6 && <AiPlanBuilderStep answers={answers} onSaved={next} />}
+
+      {step === 7 && <StepDone onFinish={() => void finish()} />}
     </div>
   )
 }

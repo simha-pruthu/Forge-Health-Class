@@ -163,7 +163,7 @@ export function StepConnect({ onNext }: { onNext: () => void }) {
       </Dialog>
 
       <Button onClick={onNext} className="w-fit">
-        Continue
+        Skip for now
       </Button>
     </div>
   )
