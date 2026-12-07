@@ -39,7 +39,9 @@ export function WorkoutLogger({ prefill }: { prefill: WorkoutPrefill | null }) {
   const [error, setError] = React.useState("")
 
   React.useEffect(() => {
+    // Syncs the form to a new "Log exercise" prefill from the planner.
     if (!prefill) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setExercise(prefill.exercise)
     setSets(prefill.sets ?? "")
     setReps(prefill.reps ?? "")

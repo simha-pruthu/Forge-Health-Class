@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The frozen vanilla-JS app served at /legacy; not part of this app's lint rules.
+    "public/legacy/**",
   ]),
 ]);
 

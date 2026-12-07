@@ -43,6 +43,8 @@ export function Planner({
   const [selectedWeek, setSelectedWeek] = React.useState(1)
 
   React.useEffect(() => {
+    // Clamps the viewed week if the plan's length just shrank.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (plan) setSelectedWeek((w) => Math.min(w, plan.weeks))
   }, [plan])
 

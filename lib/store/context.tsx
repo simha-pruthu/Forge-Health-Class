@@ -25,11 +25,9 @@ import type {
   Goal,
   Logs,
   Meal,
-  Plan,
   PrLog,
   Profile,
   Session,
-  WaterLog,
   WorkoutLog,
 } from "./types"
 
