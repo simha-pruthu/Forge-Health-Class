@@ -1,146 +1,85 @@
-"use client"
+﻿"use client"
 
-import type * as React from "react"
+import * as React from "react"
 import Link from "next/link"
-
+import { Activity, ArrowLeft, ArrowRight, Clock3, Dumbbell, Flame, Moon, Plus, Sparkles, Droplets, Weight } from "lucide-react"
+import { useRouter } from "next/navigation"
+import { useTheme } from "next-themes"
 import { ForgeGate } from "@/components/forge-gate"
-import { NumberTicker } from "@/components/ui/number-ticker"
-import { format, kgToLb, mlToOz } from "@/lib/parsers/units"
-import { useForge } from "@/lib/store/context"
+import { useTodayNumbers, SegmentGauge, SegmentBar, MiniBars, DotMeter, WaveSpark, CompareBars, AIOrb, InsightRow, SubScore, HeroPanel, Segmented } from "@/components/viz"
+import { useAskForge } from "@/lib/ask-forge/context"
+import { kgToLb } from "@/lib/parsers/units"
 import { today } from "@/lib/today"
-import { cn } from "@/lib/utils"
+import { Button } from "@/components/ui/button"
 
 export default function TodayPage() {
-  return (
-    <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Today</h1>
-        <p className="text-muted-foreground">Your daily outlook at a glance.</p>
-      </div>
-      <ForgeGate>
-        <TodayContent />
-      </ForgeGate>
-    </div>
-  );
-}
-
-function weekStart(): string {
-  const date = new Date()
-  date.setDate(date.getDate() - ((date.getDay() + 6) % 7))
-  return date.toLocaleDateString("sv-SE")
+  return <ForgeGate><TodayContent /></ForgeGate>
 }
 
 function TodayContent() {
-  const { plan, logs, metrics, profile } = useForge()
-  const weightUnit = profile.units.weight
-  const toWeightDisplay = weightUnit === "lb" ? kgToLb : (v: number) => v
+  const { metrics, logs, profile, plan, user } = useTodayNumbers()
+  const { setOpen } = useAskForge()
+  const router = useRouter()
+  const { theme, setTheme } = useTheme()
+  const [aiUnavailable, setAiUnavailable] = React.useState(false)
+  const [period, setPeriod] = React.useState("Workouts")
+  const [selectedDate, setSelectedDate] = React.useState(today())
+  const metric = (kind: string) => [...metrics].filter(m => m.kind === kind && m.date === selectedDate).sort((a,b) => b.time-a.time)[0]?.value ?? null
+  const recovery = metric("recovery"), sleep = metric("sleep"), load = metric("load")
+  const meals = logs.meals.filter(m => m.date === selectedDate)
+  const water = logs.water.filter(w => w.date === selectedDate).reduce((sum,w) => sum + w.ml, 0)
+  React.useEffect(() => {
+    let live = true
+    fetch("/api/ai/outlook", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ date: selectedDate, recovery, sleep, load }) })
+      .then(r => r.ok ? r.json() : Promise.reject())
+      .then(() => live && setAiUnavailable(false)).catch(() => live && setAiUnavailable(true))
+    return () => { live = false }
+  }, [recovery, sleep, load, selectedDate])
+  const weight = metric("weight"), weightDisplay = weight == null ? null : profile.units.weight === "lb" ? kgToLb(weight) : weight
+  const calories = meals.reduce((s,m) => s + (m.calories ?? 0), 0), protein = meals.reduce((s,m) => s + (m.proteinG ?? 0), 0)
+  const waterL = water / 1000, waterGoal = profile.waterGoalMl / 1000
+  const selected = new Date(`${selectedDate}T12:00:00`)
+  const date = selected.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })
+  const sessions = plan?.sessions ?? []
+  const session = sessions.find(s => s.day.toLowerCase() === selected.toLocaleDateString("en-US", { weekday: "long" }).toLowerCase())
+  const weekLogs = logs.workouts.filter(w => w.date >= monday() && w.date <= today())
+  const minutes = weekLogs.reduce((s,w) => s + (w.minutes ?? 35), 0)
+  const stepsBars = lastSeven(metrics, "sleep")
+  const sleepValue = sleep == null ? "—" : `${sleep.toFixed(1)}h`
 
-  const trainingThisWeek = logs.workouts.filter((w) => w.date >= weekStart() && w.date <= today()).length
-  const mealsToday = logs.meals
-    .filter((m) => m.date === today())
-    .reduce((sum, m) => sum + (m.calories ?? 0), 0)
-  const cardioToday = logs.cardio
-    .filter((c) => c.date === today())
-    .reduce((sum, c) => sum + c.minutes, 0)
-  const prExercises = new Set(logs.prs.map((p) => p.exercise)).size
-  const waterTodayOz = mlToOz(
-    logs.water.filter((w) => w.date === today()).reduce((sum, w) => sum + w.ml, 0)
-  )
-  const waterGoalOz = Math.round(mlToOz(profile.waterGoalMl))
-
-  const latest = (kind: string) =>
-    [...metrics].filter((m) => m.kind === kind).sort((a, b) => b.time - a.time)[0]
-  const latestWeight = latest("weight")
-  const latestSleep = latest("sleep")
-  const latestRecovery = latest("recovery")
-
-  return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <Tile href="/train" className="sm:col-span-2" label="Training">
-        <p className="text-2xl font-semibold">{plan ? `${plan.weeks}-week plan` : "Build a plan"}</p>
-      </Tile>
-      <Tile href="/train" label="Exercises this week">
-        <Big value={trainingThisWeek} />
-      </Tile>
-      <Tile href="/train" label="Personal records">
-        <Big value={prExercises} suffix=" exercises" />
-      </Tile>
-
-      <Tile href="/fuel" label="Meals today">
-        <Big value={Math.round(mealsToday)} suffix=" kcal" />
-      </Tile>
-      <Tile href="/train" label="Cardio today">
-        <Big value={Math.round(cardioToday)} suffix=" min" />
-      </Tile>
-      <Tile href="/fuel" label="Water today">
-        <Big value={Math.round(waterTodayOz)} suffix={` / ${waterGoalOz} fl oz`} />
-      </Tile>
-      <Tile href="/progress" label="Check-ins">
-        <Big value={logs.checkins.length} />
-      </Tile>
-
-      <Tile href="/profile" className="sm:col-span-2" label="Weight goal">
-        <p className="text-2xl font-semibold">
-          {profile.goal
-            ? `${format(toWeightDisplay(profile.goal.current))} → ${format(toWeightDisplay(profile.goal.target))} ${weightUnit}`
-            : "Set a weight goal"}
-        </p>
-      </Tile>
-
-      {latestWeight && (
-        <Tile href="/progress" label="Weight">
-          <p className="text-2xl font-semibold">
-            {format(toWeightDisplay(latestWeight.value))} {weightUnit}
-          </p>
-          <p className="text-xs text-muted-foreground">{latestWeight.date}</p>
-        </Tile>
-      )}
-      {latestSleep && (
-        <Tile href="/progress" label="Sleep">
-          <p className="text-2xl font-semibold">{format(latestSleep.value)} hr</p>
-          <p className="text-xs text-muted-foreground">{latestSleep.date}</p>
-        </Tile>
-      )}
-      {latestRecovery && (
-        <Tile href="/progress" label="Recovery">
-          <p className="text-2xl font-semibold">{format(latestRecovery.value)}%</p>
-          <p className="text-xs text-muted-foreground">{latestRecovery.date}</p>
-        </Tile>
-      )}
+  return <div className="today-page">
+    <header className="today-header">
+      <div className="today-greeting"><div className="today-avatar">{profileName(user).slice(0,1).toUpperCase()}</div><div><small>{date}</small><h1>Good {greeting()}, {profileName(user)} <span>✦</span></h1></div></div>
+      <div className="today-header-actions"><div className="today-daynav"><button aria-label="Previous day" onClick={() => setSelectedDate(shiftDate(selectedDate, -1))}><ArrowLeft size={16}/><span>Yesterday</span></button><b>{selectedDate === today() ? "Today" : selected.toLocaleDateString("en-US",{weekday:"short"})}</b><button aria-label="Next day" disabled={selectedDate >= today()} onClick={() => setSelectedDate(shiftDate(selectedDate, 1))}><span>Tomorrow</span><ArrowRight size={16}/></button></div><button className="today-icon" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label="Toggle theme">◐</button><Button className="today-plus" aria-label="Quick log" onClick={() => document.dispatchEvent(new Event("forge:quick-log"))}><Plus size={18}/><span>Log</span></Button></div>
+    </header>
+    
+    <div className="today-grid">
+      <HeroPanel className="today-hero"><div className="today-cardhead"><div><span className="today-eyebrow">Your readiness</span><h2>Recovery</h2></div><span className="today-status" style={{ color: recovery == null ? "var(--text-3)" : recovery >= 67 ? "var(--good)" : recovery >= 34 ? "var(--warn)" : "var(--bad)" }}>{recovery == null ? "No data" : recovery >= 67 ? "Ready to push" : recovery >= 34 ? "Take it steady" : "Recover"}</span></div>
+        <SegmentGauge value={recovery} size={360}/><div className="today-score-label">{recovery == null ? "Connect a recovery source" : "A strong day to make progress"}</div>
+        <div className="today-subscores"><SubScore label="Sleep" value={sleepValue} color="var(--sleep)"/><SubScore label="Strain" value={load == null ? "—" : `${load}`} color="var(--accent)"/><SubScore label="Resting HR" value={metric("resting-heart-rate") == null ? "—" : `${metric("resting-heart-rate")} bpm`} color="var(--water)"/></div>
+        {!aiUnavailable && recovery != null && <InsightRow><>{recovery}% recovered{sleep != null ? ` and ${sleep.toFixed(1)} h sleep` : ""} — ready for your next session.</></InsightRow>}
+        {aiUnavailable && recovery != null && <div className="today-ai-unavailable"><Sparkles size={16}/><span>AI isn’t connected yet. Your readiness numbers are shown from your data.</span></div>}
+        {recovery == null && <div className="today-ai-unavailable"><Sparkles size={16}/><span>Connect an app to see recovery. <Link href="/profile">Connect an app →</Link></span></div>}
+      </HeroPanel>
+      <HeroPanel className="today-session"><div className="today-cardhead"><div><span className="today-eyebrow">Your training</span><h2>Today’s session</h2></div><Link href="/train" className="today-more">Plan <ArrowRight size={15}/></Link></div>
+        {session ? <><div className="today-session-hero"><span className="today-tag">{session.mode || "Training"}</span><h3>{session.exercise || session.mode}</h3><div className="today-session-meta"><span><Clock3 size={14}/>45 min</span><span><Activity size={14}/>{session.dose}</span></div></div><div className="today-exercise"><span>1</span><div><b>{session.exercise || "Planned workout"}</b><small>{session.dose}</small></div><span className="today-muscle">{session.mode}</span></div><Button onClick={() => router.push("/train")} className="today-start"><Dumbbell size={16}/> Start session</Button></> : <div className="today-no-session"><p>No session planned for today.</p><Link href="/train">Build your week <ArrowRight size={16}/></Link></div>}
+      </HeroPanel>
+      <HeroPanel className="today-ask"><AIOrb size={84}/><h2>Ask Forge</h2><p>Questions about your recovery, training or food.</p><button onClick={() => setOpen(true)} className="today-prompt"><Sparkles size={15}/>Why should I focus today?</button><button onClick={() => setOpen(true)} className="today-prompt"><Sparkles size={15}/>Help me plan my week</button><button onClick={() => setOpen(true)} className="today-prompt"><Sparkles size={15}/>Am I eating enough protein?</button><button onClick={() => setOpen(true)} className="today-ask-open">Ask Forge a question <ArrowRight size={15}/></button></HeroPanel>
+      <HeroPanel className="today-tile"><div className="today-tile-top"><span className="today-metric-icon sleep"><Moon/></span><span className="today-chip">Last 7 nights</span></div><MiniBars values={stepsBars}/><div className="today-tile-value"><strong>{sleepValue}</strong><span>Sleep</span></div></HeroPanel>
+      <HeroPanel className="today-tile"><div className="today-tile-top"><span className="today-metric-icon cal"><Flame/></span><span className="today-caption">{calories.toLocaleString()} / 2,300</span></div><SegmentBar value={calories} total={2300} color="var(--cal)"/><div className="today-tile-value"><strong>{calories.toLocaleString()}<small>kcal</small></strong><span>Calories</span></div><Link href="/fuel" className="today-tile-link" aria-label="Log a meal"/></HeroPanel>
+      <HeroPanel className="today-tile"><div className="today-tile-top"><span className="today-metric-icon water"><Droplets/></span><Link href="/fuel" className="today-icon-small" aria-label="Add water"><Plus size={16}/></Link></div><DotMeter value={Math.min(8, Math.round(waterL / Math.max(waterGoal, 1) * 8))}/><div className="today-tile-value"><strong>{waterL.toFixed(1)}<small>/ {waterGoal.toFixed(1)} L</small></strong><span>Water</span></div></HeroPanel>
+      <HeroPanel className="today-tile"><div className="today-tile-top"><span className="today-metric-icon steps"><Weight/></span><span className="today-chip">{profile.goal ? `Goal ${profile.units.weight === "lb" ? kgToLb(profile.goal.target).toFixed(1) : profile.goal.target.toFixed(1)} ${profile.units.weight}` : "Body trend"}</span></div><WaveSpark values={lastSeven(metrics,"weight")}/><div className="today-tile-value"><strong>{weightDisplay == null ? "—" : weightDisplay.toFixed(1)}<small>{profile.units.weight}</small></strong><span>Weight</span></div><Link href="/progress" className="today-tile-link" aria-label="View weight progress"/></HeroPanel>
+      <HeroPanel className="today-week"><div className="today-cardhead"><h2>This week</h2><Segmented values={["Workouts","Time","Volume"]} value={period} onChange={setPeriod}/></div><div className="today-week-stats"><div><strong>{weekLogs.length}<small> / 4</small></strong><span>Sessions</span></div><div><strong>{Math.floor(minutes/60)}h {minutes%60}<small> min</small></strong><span>Active time</span></div><div><strong>{plan?.weeks ?? 0}<small> week plan</small></strong><span>Training plan</span></div></div><div className="today-week-bars">{Array.from({length:7},(_,i)=>{const d=(i+1)%7, dateObj=new Date();dateObj.setDate(dateObj.getDate()-((dateObj.getDay()+6)%7)+i);const day=dateObj.toLocaleDateString("en-US",{weekday:"short"});const n=weekLogs.filter(w=>new Date(`${w.date}T12:00:00`).getDay()===d).length;return <div key={i}><i style={{height:`${Math.max(8,n*25)}%`}}/><span>{day[0]}</span></div>})}</div><div className="today-legend"><span><i/>This week</span><span><i/>Last week</span></div></HeroPanel>
+      <HeroPanel className="today-highlights"><div className="today-cardhead"><h2>Highlights</h2><Link href="/progress">See all <ArrowRight size={15}/></Link></div><div className="today-highlight"><p>You slept <b>{sleep == null ? "—" : `${sleep.toFixed(1)} hours`}</b> last night.</p><CompareBars current={sleep ?? 0} previous={7} color="var(--sleep)"/><button onClick={() => setOpen(true)}>Ask Forge why →</button></div><div className="today-highlight"><p>You’ve logged <b>{meals.length} meals</b> today.</p><CompareBars current={protein} previous={100} color="var(--accent)"/><Link href="/fuel">See Fuel →</Link></div></HeroPanel>
     </div>
-  )
+  </div>
 }
+function monday(){const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));return d.toLocaleDateString("sv-SE")}
+function lastSeven(metrics: ReturnType<typeof useTodayNumbers>["metrics"], kind:string){return metrics.filter(m=>m.kind===kind).sort((a,b)=>a.date.localeCompare(b.date)).slice(-7).map(m=>m.value)}
+function greeting(){const h=new Date().getHours();return h<12?"morning":h<17?"afternoon":"evening"}
+function profileName(user: ReturnType<typeof useTodayNumbers>["user"]){const name=user?.user_metadata?.full_name;return typeof name === "string" ? name.split(" ")[0] : user?.email?.split("@")[0] ?? "there"}
+function shiftDate(value:string, amount:number){const d=new Date(`${value}T12:00:00`);d.setDate(d.getDate()+amount);return d.toLocaleDateString("sv-SE")}
 
-function Big({ value, suffix = "" }: { value: number; suffix?: string }) {
-  return (
-    <p className="text-2xl font-semibold">
-      <NumberTicker value={value} className="font-mono" />
-      {suffix}
-    </p>
-  )
-}
 
-function Tile({
-  href,
-  label,
-  className,
-  children,
-}: {
-  href: string
-  label: string
-  className?: string
-  children: React.ReactNode
-}) {
-  return (
-    <Link
-      href={href}
-      className={cn(
-        "flex flex-col justify-between gap-2 rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/40",
-        className
-      )}
-    >
-      <span className="text-sm text-muted-foreground">{label}</span>
-      {children}
-    </Link>
-  )
-}
+
+

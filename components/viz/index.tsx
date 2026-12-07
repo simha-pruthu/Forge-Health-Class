@@ -23,9 +23,9 @@ export function HeroPanel({ children, className = "" }: { children: React.ReactN
 export function Segmented({ values, value, onChange }: { values: string[]; value: string; onChange: (v: string) => void }) { return <div className="viz-segmented">{values.map(v => <button key={v} className={value === v ? "active" : ""} onClick={() => onChange(v)}>{v}</button>)}</div> }
 export function CompareTrend({ current, previous }: { current: number; previous: number }) { const up = current >= previous; return <span className="viz-trend">{up ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}{Math.abs(current - previous)}</span> }
 export function useTodayNumbers() {
-  const { metrics, logs, profile, plan } = useForge()
+  const { metrics, logs, profile, plan, user } = useForge()
   const latest = (kind: string) => [...metrics].filter(m => m.kind === kind).sort((a,b) => b.time-a.time)[0]
   const recovery = latest("recovery")?.value ?? null, sleep = latest("sleep")?.value ?? null, load = latest("load")?.value ?? null
   const now = new Date().toLocaleDateString("sv-SE"), workouts = logs.workouts.filter(w => w.date === now), meals = logs.meals.filter(m => m.date === now), water = logs.water.filter(w => w.date === now).reduce((s,w) => s + w.ml, 0)
-  return { metrics, logs, profile, plan, recovery, sleep, load, workouts, meals, water }
+  return { metrics, logs, profile, plan, recovery, sleep, load, workouts, meals, water, user }
 }
