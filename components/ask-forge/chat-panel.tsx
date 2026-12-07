@@ -10,12 +10,14 @@ import { newId } from "@/lib/new-id"
 import { createClient } from "@/lib/supabase/client"
 
 import { Messages } from "./messages"
-import { PromptChips } from "./prompt-chips"
 import type { ChatMessage } from "./types"
 import { AIUnavailable } from "@/components/forged"
 import { AIOrb } from "@/components/viz"
+import { useAskForge } from "@/lib/ask-forge/context"
+import { SuggestedChips } from "@/components/suggestions/suggested-chips"
 
 export function ChatPanel({ userId }: { userId: string }) {
+  const { promptRequest, clearPromptRequest } = useAskForge()
   const [messages, setMessages] = React.useState<ChatMessage[]>([])
   const [loaded, setLoaded] = React.useState(false)
   const [input, setInput] = React.useState("")
@@ -54,10 +56,11 @@ export function ChatPanel({ userId }: { userId: string }) {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" })
   }, [messages])
 
-  const send = async (text: string) => {
+  const send = async (text: string, keepDraft = false) => {
     const trimmed = text.trim()
     if (!trimmed || sending) return
-    setInput("")
+    if (keepDraft) setInput(trimmed)
+    else setInput("")
     setSending(true)
     setAiUnavailable(false)
 
@@ -109,9 +112,19 @@ export function ChatPanel({ userId }: { userId: string }) {
       setAiUnavailable(true)
       setMessages((prev) => prev.filter((m) => m.id !== assistantId))
     } finally {
+      if (keepDraft) setInput("")
       setSending(false)
     }
   }
+
+  React.useEffect(() => {
+    if (!loaded || !promptRequest) return
+    const request = promptRequest
+    clearPromptRequest(request.id)
+    window.setTimeout(() => void send(request.text, true), 0)
+  // send is intentionally read at the time this one-shot request is consumed.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, promptRequest, clearPromptRequest])
 
   const clearChat = async () => {
     const supabase = createClient()
@@ -128,7 +141,12 @@ export function ChatPanel({ userId }: { userId: string }) {
           <div className="ask-empty-state">
             <AIOrb size={82}/><h2>Good to see you.</h2>
             <p>Ask about your training, recovery, sleep, or nutrition. I’ll use your data to help.</p>
-            <PromptChips onPick={(p) => void send(p)} />
+            <SuggestedChips surface="ask" layout="grid" count={4} />
+            <details className="ask-capabilities"><summary>What can Forge do?</summary><ul>
+              <li><b>Ask:</b> “Why is my recovery down?”</li><li><b>Plan:</b> “Build me a three-day strength plan.”</li>
+              <li><b>Workout:</b> “What should I train today?”</li><li><b>Music:</b> “Make a focused lifting mix.”</li>
+              <li><b>Meal:</b> “Estimate a bowl with rice, tofu, and vegetables.”</li>
+            </ul></details>
           </div>
         ) : (
           <Messages messages={messages} pending={sending} />
