@@ -9,6 +9,9 @@ import { ExerciseLibraryBrowser } from "@/components/train/exercise-library-brow
 import { Planner } from "@/components/train/planner"
 import { PrLogger } from "@/components/train/pr-logger"
 import { WorkoutLogger, type WorkoutPrefill } from "@/components/train/workout-logger"
+import { MuscleRecoveryMap } from "@/components/profile/muscle-recovery-map"
+import { HeroPanel, MiniBars } from "@/components/viz"
+import { useForge } from "@/lib/store/context"
 import type { Session } from "@/lib/store/types"
 import { TRAIN_PREFILL_KEY } from "@/lib/train-handoff"
 
@@ -29,7 +32,7 @@ export default function TrainPage() {
     sessionStorage.removeItem(TRAIN_PREFILL_KEY)
     try {
       const parsed = JSON.parse(raw) as WorkoutPrefill
-      // eslint-disable-next-line react-hooks/set-state-in-effect
+       
       setPrefill(parsed)
       setTab("log")
     } catch {
@@ -44,16 +47,11 @@ export default function TrainPage() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Train</h1>
-        <p className="text-muted-foreground">
-          Plan your weeks, log workouts and cardio, track PRs, and browse the exercise library.
-        </p>
-      </div>
+    <div className="train-page flex flex-col gap-5">
       <ForgeGate>
+        <TrainOverview />
         <Tabs value={tab} onValueChange={setTab}>
-          <TabsList>
+          <TabsList className="train-tabs">
             <TabsTrigger value="plan">Plan</TabsTrigger>
             <TabsTrigger value="log">Log workout</TabsTrigger>
             <TabsTrigger value="cardio">Cardio</TabsTrigger>
@@ -79,5 +77,12 @@ export default function TrainPage() {
       </ForgeGate>
     </div>
   )
+}
+
+function TrainOverview() {
+  const { logs } = useForge()
+  const dates = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return d.toLocaleDateString("sv-SE") })
+  const bars = dates.map(date => logs.workouts.filter(w => w.date === date).length + logs.cardio.filter(c => c.date === date).length)
+  return <HeroPanel className="train-overview"><div className="train-overview-copy"><span className="today-eyebrow">Your readiness</span><h2>Recovery map</h2><p>See which muscle groups are ready for your next session.</p><MiniBars values={bars} color="var(--accent)"/><div className="train-week-labels">M <span>T</span> W <span>T</span> F <span>S</span> S</div></div><div className="train-overview-map"><MuscleRecoveryMap/></div></HeroPanel>
 }
 

@@ -2,7 +2,6 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import type { SuggestWorkoutResult } from "@/lib/ai/suggest-workout-schema"
@@ -10,15 +9,15 @@ import type { MuscleRecovery } from "@/lib/recovery"
 import { useForge } from "@/lib/store/context"
 import { today } from "@/lib/today"
 import { TRAIN_PREFILL_KEY } from "@/lib/train-handoff"
+import { AIUnavailable } from "@/components/forged"
 
 export function SuggestWorkout({ recovery }: { recovery: MuscleRecovery[] }) {
-  const { user, addWorkout } = useForge()
+  const { addWorkout } = useForge()
   const router = useRouter()
   const [result, setResult] = React.useState<SuggestWorkoutResult | null>(null)
   const [loading, setLoading] = React.useState(false)
   const [added, setAdded] = React.useState(false)
-
-  if (!user) return null
+  const [aiUnavailable, setAiUnavailable] = React.useState(false)
 
   const suggest = async () => {
     setLoading(true)
@@ -33,8 +32,9 @@ export function SuggestWorkout({ recovery }: { recovery: MuscleRecovery[] }) {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || "Could not build a suggestion.")
       setResult(data as SuggestWorkoutResult)
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not build a suggestion.")
+      setAiUnavailable(false)
+    } catch {
+      setAiUnavailable(true)
     } finally {
       setLoading(false)
     }
@@ -56,7 +56,6 @@ export function SuggestWorkout({ recovery }: { recovery: MuscleRecovery[] }) {
       addWorkout({ date: today(), exercise: ex.exercise, sets: ex.sets, reps: ex.reps })
     }
     setAdded(true)
-    toast.success("Added to today.")
   }
 
   return (
@@ -94,6 +93,10 @@ export function SuggestWorkout({ recovery }: { recovery: MuscleRecovery[] }) {
           </div>
         </div>
       )}
+
+      {aiUnavailable && <AIUnavailable fallbackTitle={recovery.length ? "Use your recovery map" : "Connect a recovery source"}>
+        {recovery.length ? "Choose a muscle group marked fresh and keep today’s session comfortable. Your training history is still available below." : "Connect a health app or log a workout to get a recovery based suggestion."}
+      </AIUnavailable>}
     </div>
   )
 }
