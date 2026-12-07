@@ -8,27 +8,15 @@ import { motion } from "motion/react"
 import { DevCredentials } from "@/components/login/dev-credentials"
 import { Button } from "@/components/ui/button"
 import { createClient } from "@/lib/supabase/client"
+import { SegmentBar, SegmentGauge, SubScore, MiniBars } from "@/components/viz"
+import { Building2, Code2 } from "lucide-react"
 
 function GoogleIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="size-4" aria-hidden="true">
-      <path
-        fill="currentColor"
-        d="M21.35 11.1H12v2.9h5.35c-.23 1.4-1.6 4.1-5.35 4.1a5.9 5.9 0 0 1 0-11.8c1.68 0 2.82.7 3.47 1.3l2.37-2.3C16.3 3.6 14.35 2.7 12 2.7a9.3 9.3 0 1 0 0 18.6c5.37 0 8.93-3.78 8.93-9.1 0-.6-.06-1.07-.58-2.1Z"
-      />
-    </svg>
-  )
+  return <Building2 className="size-4" aria-hidden="true" />
 }
 
 function GitHubIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="size-4" aria-hidden="true">
-      <path
-        fill="currentColor"
-        d="M12 2.2a9.8 9.8 0 0 0-3.1 19.1c.5.1.7-.2.7-.5v-1.7c-2.7.6-3.3-1.3-3.3-1.3-.4-1.1-1-1.4-1-1.4-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.9.8.1-.6.3-1.1.6-1.3-2.2-.2-4.5-1.1-4.5-4.8 0-1 .4-1.9 1-2.6-.1-.3-.4-1.3.1-2.6 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.7-1 2.7-1 .6 1.3.2 2.3.1 2.6.6.7 1 1.6 1 2.6 0 3.7-2.3 4.5-4.5 4.8.4.3.7.9.7 1.8v2.6c0 .3.2.6.7.5A9.8 9.8 0 0 0 12 2.2Z"
-      />
-    </svg>
-  )
+  return <Code2 className="size-4" aria-hidden="true" />
 }
 
 function LoginCard() {
@@ -56,7 +44,7 @@ function LoginCard() {
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3 }}
-      className="w-full max-w-sm rounded-2xl border border-border bg-card p-8 shadow-sm"
+      className="login-card w-full max-w-sm rounded-2xl border border-border bg-card p-8 shadow-sm"
     >
       <h1 className="text-2xl font-semibold tracking-tight">
         Forge<span className="text-primary">.</span>
@@ -74,7 +62,7 @@ function LoginCard() {
           onClick={() => signIn("google")}
         >
           <GoogleIcon />
-          {pending === "google" ? "Redirecting..." : "Continue with Google (Columbia)"}
+          {pending === "google" ? "Redirecting..." : <span><b>Continue with Google</b><small>Columbia accounts</small></span>}
         </Button>
         <Button
           variant="outline"
@@ -86,24 +74,20 @@ function LoginCard() {
           {pending === "github" ? "Redirecting..." : "Continue with GitHub"}
         </Button>
         <Button variant="ghost" className="justify-start" onClick={continueAsGuest}>
-          Continue as guest
+          Try without an account
         </Button>
       </div>
       <p className="mt-6 text-xs text-muted-foreground">
         Guest data stays in this browser only. Sign in anytime to keep it across devices.
       </p>
 
-      {process.env.NODE_ENV === "development" && <DevCredentials next={next} />}
+      {process.env.NODE_ENV === "development" && <details className="login-dev"><summary>Developer sign-in</summary><DevCredentials next={next} /></details>}
     </motion.div>
   )
 }
 
 export default function LoginPage() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
-      <Suspense>
-        <LoginCard />
-      </Suspense>
-    </div>
+    <main className="login-page"><section className="login-preview"><div className="login-brand"><i>F</i> Forge</div><div className="login-copy"><span>YOUR TRAINING, IN FOCUS</span><h1>Know when to push.<br/>Know when to recover.</h1><p>Your training, sleep and nutrition in one place, with an AI coach that reads your data.</p></div><div className="login-preview-card"><div className="login-preview-title"><span>Today’s readiness</span><b>Good day to train</b></div><div className="login-preview-main"><SegmentGauge value={87} label="Recovery" size={250}/><div className="login-preview-scores"><SubScore label="Sleep" value="7.4 h" color="var(--sleep)"/><SubScore label="Training load" value="56%" color="var(--accent)"/></div></div><div className="login-preview-tiles"><div><span>Sleep</span><MiniBars values={[5.8,6.4,7.1,6.8,7.6,6.9,7.4]} color="var(--sleep)"/><b>7.4 h</b></div><div><span>Calories</span><SegmentBar value={1610} total={2300} color="var(--cal)"/><b>1,610 kcal</b></div></div></div><small className="login-privacy">Private to your account. Built for real life.</small></section><section className="login-right"><Suspense><LoginCard /></Suspense></section></main>
   )
 }
