@@ -10,7 +10,7 @@ Static site: `index.html`, `app.js` (imports, metrics, goal, exercise library), 
 - Keep vanilla JS style: `'use strict'`, `element()` / `$()` helpers, `textContent` only (never `innerHTML` with user data).
 - Keep existing saved data working: migrate old localStorage data, never silently drop it.
 - One bug per commit, message `fix(#N): ...`.
-- After each fix, run the tests: `python -m http.server 8765` in the repo, then `python tests/e2e.py`. A fix is done when its checks pass and no other check regresses.
+- Tests: `npm run build`, `npm run lint`, and `npm run test` (Vitest, parsers) must all stay clean. `tests/e2e.py` (the old static-page Playwright/Python suite) is retired; Phase 7 adds Playwright tests for the new app. `tests/fixtures/*` stays -- `lib/parsers/*.test.ts` reads from it via `tests/helpers.ts`.
 
 ## Bug list (from 2026-12-06 test report, commit e9b0d37)
 1. HIGH: Large imports exceed localStorage (~5 MB) and are lost on reload. Move metrics storage to IndexedDB; store daily aggregates instead of every raw sample; keep a clear message if storage still fails.
