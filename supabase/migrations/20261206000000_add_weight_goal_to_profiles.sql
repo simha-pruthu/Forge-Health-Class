@@ -1,5 +1,4 @@
--- Additive migration -- NOT applied by Claude. Please review and run this
--- yourself (SQL editor, or `supabase db push` once the CLI is linked).
+-- Additive migration -- applied 2026-12-06.
 --
 -- Why: the live `profiles` table's `goal` column is a short text label for the
 -- Phase 3 onboarding goal (e.g. "Build muscle"). The app also has a Profile
