@@ -17,11 +17,8 @@ import { useForge } from "@/lib/store/context"
 
 export default function ProfilePage() {
   return (
-    <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Profile</h1>
-        <p className="text-muted-foreground">Units, goals, and importing your health data.</p>
-      </div>
+    <div className="you-page flex flex-col gap-5">
+      <header className="you-header"><div><span className="today-eyebrow">YOUR FORGE</span><h2>You</h2><p>Progress, body, check-ins, and account settings.</p></div><nav className="you-segments"><Link href="/progress">Progress</Link><a href="#body-section">Body</a><Link href="/progress#checkins">Check-ins</Link><Link href="/you/settings">Settings</Link></nav></header>
       <ForgeGate>
         <ProfileContent />
       </ForgeGate>
@@ -30,8 +27,9 @@ export default function ProfilePage() {
 }
 
 function ProfileContent() {
-  const { user, clearAll } = useForge()
+  const { user, clearAll, logs, metrics, plan, profile } = useForge()
   const router = useRouter()
+  const [demoUnavailable,setDemoUnavailable] = React.useState(false)
 
   const signOut = async () => {
     const supabase = createClient()
@@ -77,9 +75,9 @@ function ProfileContent() {
 
       {user && <ConnectedApps userId={user.id} />}
 
-      <Section title="Muscle Recovery Map">
+      <div id="body-section"><Section title="Muscle Recovery Map">
         <MuscleRecoveryMap />
-      </Section>
+      </Section></div>
 
       <Section title="Units and goal">
         <UnitsAndGoal />
@@ -87,6 +85,7 @@ function ProfileContent() {
       <Section title="Import health data">
         <ImportFiles />
       </Section>
+      <Section title="Data tools"><div className="you-data-actions"><Button variant="outline" onClick={async()=>{setDemoUnavailable(false);try{const response=await fetch("/api/demo-data/seed",{method:"POST"});if(!response.ok)throw new Error();toast.success("Demo data loaded.")}catch{setDemoUnavailable(true)}}}>Load demo data</Button><Button variant="outline" onClick={()=>{const blob=new Blob([JSON.stringify({profile,plan,logs,metrics},null,2)],{type:"application/json"});const href=URL.createObjectURL(blob);const a=document.createElement("a");a.href=href;a.download="forge-data.json";a.click();URL.revokeObjectURL(href)}}>Export JSON</Button></div>{demoUnavailable&&<p className="mt-3 text-sm text-muted-foreground">Demo data is unavailable right now. Your existing data is unchanged.</p>}</Section>
       <Section title={user ? "Delete my data" : "Guest data"}>
         <p className="text-sm text-muted-foreground">
           {user
