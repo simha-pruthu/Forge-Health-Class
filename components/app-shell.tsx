@@ -49,6 +49,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Button
             variant="outline"
             size="sm"
+            aria-label="Search"
             className="ml-auto gap-2 text-muted-foreground"
             onClick={() =>
               document.dispatchEvent(
