@@ -5,6 +5,12 @@ import { aiUnavailableResponse } from "@/lib/ai/errors"
 import { mealJsonSchema, type MealEstimate } from "@/lib/ai/meal-schema"
 import { createClient } from "@/lib/supabase/server"
 
+/** Set once per server process the first time a real vision call succeeds or fails, so a
+ *  gateway with no vision support (like this one) short-circuits every later request
+ *  instead of repeating a slow, doomed call -- the UI uses {unsupported: true} to hide the
+ *  photo option entirely once it sees this. */
+let visionSupported: boolean | null = null
+
 export async function POST(request: Request) {
   const supabase = await createClient()
   const {
@@ -18,12 +24,13 @@ export async function POST(request: Request) {
   }
 
   if (!process.env.OPENAI_API_KEY) return aiUnavailableResponse()
+  if (visionSupported === false) return NextResponse.json({ unsupported: true })
   const client = createOpenAIClient()
 
   // Chat Completions, not Responses (the gateway behind OPENAI_BASE_URL doesn't support
   // Responses, Structured Outputs, or vision content -- confirmed by hand, 2026-12-07).
   // Vision is the one capability with no JSON-mode-style fallback, so any failure here --
-  // not just a missing key -- falls back to AiUnavailable rather than a generic error.
+  // not just a missing key -- marks vision unsupported rather than a generic error.
   try {
     const completion = await client.chat.completions.create({
       model: process.env.OPENAI_VISION_MODEL!,
@@ -48,10 +55,15 @@ export async function POST(request: Request) {
       response_format: { type: "json_object" },
     })
     const content = completion.choices[0]?.message?.content
-    if (!content) return aiUnavailableResponse()
+    if (!content) {
+      visionSupported = false
+      return NextResponse.json({ unsupported: true })
+    }
     const result = JSON.parse(content) as MealEstimate
+    visionSupported = true
     return NextResponse.json(result)
   } catch {
-    return aiUnavailableResponse()
+    visionSupported = false
+    return NextResponse.json({ unsupported: true })
   }
 }
