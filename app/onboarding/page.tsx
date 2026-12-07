@@ -82,7 +82,7 @@ export default function OnboardingPage() {
   }
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-xl flex-col justify-center p-6">
+    <div className="onboarding-shell mx-auto flex min-h-screen max-w-xl flex-col justify-center p-6">
       <ProgressHeader
         step={step}
         totalSteps={TOTAL_STEPS}

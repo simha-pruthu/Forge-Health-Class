@@ -6,10 +6,10 @@ import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
-import { youtubeFormLink } from "@/lib/exercise-library"
-import { weekdays } from "@/lib/exercise-library"
+import { planTemplates, weekdays, youtubeFormLink } from "@/lib/exercise-library"
 import type { PlanRequest, PlanResult } from "@/lib/ai/plan-schema"
 import { useForge } from "@/lib/store/context"
+import { AIUnavailable } from "@/components/forged"
 
 export function AiPlanBuilder({
   request,
@@ -64,10 +64,15 @@ export function AiPlanBuilder({
 
   if (error && !result) {
     return (
-      <div className="flex flex-col items-center gap-3 py-10 text-center">
-        <p className="text-sm text-destructive">{error}</p>
-        <Button onClick={() => build()}>Try again</Button>
-      </div>
+      <AIUnavailable fallbackTitle="Use a starter template">
+        <p>AI isn’t connected yet. Choose a ready-to-use plan to continue setup.</p>
+        <div className="mt-4 flex flex-wrap gap-2">{["Balanced", "Strength focus", "Cardio focus"].map(template => <Button key={template} variant="outline" onClick={() => {
+          const sessions = (planTemplates[template] ?? []).map(([day, mode, exercise, dose]) => ({ day: weekdays[day], mode, exercise, dose }))
+          applyAiPlan({ weeks: 8, rationale: `${template} starter plan`, sessions })
+          onSaved?.()
+        }}>{template}</Button>)}</div>
+        <Button variant="ghost" className="mt-2" onClick={() => build()}>Try AI again</Button>
+      </AIUnavailable>
     )
   }
 
