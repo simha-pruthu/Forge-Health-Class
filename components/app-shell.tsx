@@ -1,104 +1,54 @@
-"use client"
+﻿"use client"
 
 import * as React from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Search } from "lucide-react"
-
+import { Search, Sparkles } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
-import { AskForgeFloatingButton } from "@/components/ask-forge/floating-button"
 import { GuestImportBanner } from "@/components/guest-import-banner"
 import { ThemeToggle } from "@/components/theme-toggle"
+import { useAskForge } from "@/lib/ask-forge/context"
 import { navItems } from "@/lib/nav-items"
+import { AIOrb } from "@/components/viz"
+import { QuickLogSheet } from "@/components/quick-log-sheet"
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
-
+  const { setOpen } = useAskForge()
+  const [quickLogOpen, setQuickLogOpen] = React.useState(false)
+  React.useEffect(() => {
+    const open = () => setQuickLogOpen(true)
+    document.addEventListener("forge:quick-log", open)
+    return () => document.removeEventListener("forge:quick-log", open)
+  }, [])
   if (pathname === "/login" || pathname.startsWith("/onboarding") || pathname === "/dev/components") return <>{children}</>
-
-  return (
-    <div className="flex min-h-screen">
-      <aside className="hidden md:flex md:w-60 md:flex-col md:border-r md:border-border md:p-4">
-        <div className="px-2 py-3 text-lg font-semibold">
-          Forge<span className="text-primary">.</span>
-        </div>
-        <nav className="mt-4 flex flex-1 flex-col gap-1">
-          {navItems.map((item) => {
-            const active =
-              item.href === "/" ? pathname === "/" : pathname.startsWith(item.href)
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
-                  active && "bg-accent text-foreground"
-                )}
-              >
-                <item.icon className="size-4" />
-                {item.label}
-              </Link>
-            )
-          })}
-        </nav>
-        <ThemeToggle />
-      </aside>
-
-      <div className="flex min-h-screen flex-1 flex-col">
-        <header className="flex items-center justify-between gap-2 border-b border-border px-4 py-3 md:px-6">
-          <div className="text-lg font-semibold md:hidden">
-            Forge<span className="text-primary">.</span>
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            aria-label="Search"
-            className="ml-auto gap-2 text-muted-foreground"
-            onClick={() =>
-              document.dispatchEvent(
-                new KeyboardEvent("keydown", { key: "k", metaKey: true })
-              )
-            }
-          >
-            <Search className="size-4" />
-            <span className="hidden sm:inline">Search</span>
-            <kbd className="hidden rounded border border-border bg-muted px-1.5 py-0.5 text-xs sm:inline">
-              ⌘K
-            </kbd>
-          </Button>
-          <div className="md:hidden">
-            <ThemeToggle />
-          </div>
-        </header>
-
-        <main className="flex-1 px-4 py-6 pb-24 md:px-6 md:pb-6">
-          <GuestImportBanner />
-          {children}
-        </main>
-
-        <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t border-border bg-background/95 backdrop-blur md:hidden">
-          {navItems.map((item) => {
-            const active =
-              item.href === "/" ? pathname === "/" : pathname.startsWith(item.href)
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  "flex flex-1 flex-col items-center gap-1 py-2 text-xs font-medium text-muted-foreground",
-                  active && "text-primary"
-                )}
-              >
-                <item.icon className="size-5" />
-                {item.label}
-              </Link>
-            )
-          })}
-        </nav>
-      </div>
-
-      <AskForgeFloatingButton />
+  const isToday = pathname === "/"
+  const isYou = pathname.startsWith("/profile") || pathname.startsWith("/progress") || pathname.startsWith("/you")
+  return <div className="forge-shell">
+    <aside className="forge-sidebar">
+      <Link href="/" className="forge-logo"><i>F</i><span>Forge</span></Link>
+      <nav className="forge-nav" aria-label="Main navigation">
+        {navItems.map(item => {
+          const active = item.href === "/" ? pathname === "/" : item.href === "/profile" ? isYou : pathname.startsWith(item.href)
+          return <Link key={item.href} href={item.href} className={cn("forge-nav-link", active && "active")}><item.icon size={19}/><span>{item.label}</span></Link>
+        })}
+      </nav>
+      <div className="forge-sidebar-spacer" />
+      <div className="forge-ask-card"><AIOrb size={42}/><h3>Ask Forge</h3><p>Your coach, grounded in your data.</p><button onClick={() => setOpen(true)}><Sparkles size={15}/> Ask a question</button></div>
+      <div className="forge-sidebar-bottom"><ThemeToggle/><Link href="/you/settings">Settings <span>↗</span></Link></div>
+    </aside>
+    <div className="forge-main-column">
+      {!isToday && <header className="forge-topbar"><h1>{topTitle(pathname)}</h1><div className="forge-top-actions"><button aria-label="Search" onClick={() => document.dispatchEvent(new KeyboardEvent("keydown", { key:"k", metaKey:true }))}><Search size={16}/><span>Search</span><kbd>⌘K</kbd></button><button aria-label="Quick log" className="forge-log" onClick={() => setQuickLogOpen(true)}>＋</button></div></header>}
+      <main className={cn("forge-content", isToday && "forge-content-today")}>{isToday && <GuestImportBanner/>}{children}</main>
     </div>
-  )
+    <nav className="forge-mobile-nav" aria-label="Mobile navigation">
+      <Link href="/" className={pathname === "/" ? "active" : ""}><span className="forge-mobile-icon">⌂</span>Today</Link>
+      <Link href="/train" className={pathname.startsWith("/train") ? "active" : ""}><span className="forge-mobile-icon">↗</span>Train</Link>
+      <button className="forge-mobile-ask" aria-label="Ask Forge" onClick={() => setOpen(true)}><AIOrb size={48}/></button>
+      <Link href="/fuel" className={pathname.startsWith("/fuel") ? "active" : ""}><span className="forge-mobile-icon">◉</span>Fuel</Link>
+      <Link href="/profile" className={isYou ? "active" : ""}><span className="forge-mobile-icon">◌</span>You</Link>
+    </nav>
+    <QuickLogSheet open={quickLogOpen} onOpenChange={setQuickLogOpen}/>
+  </div>
 }
+function topTitle(pathname: string) { if (pathname.startsWith("/train")) return "Train"; if (pathname.startsWith("/fuel")) return "Fuel"; if (pathname.startsWith("/progress")) return "Progress"; if (pathname.startsWith("/profile") || pathname.startsWith("/you")) return "You"; return "Forge" }

@@ -3,7 +3,7 @@
 import * as React from "react"
 import { useRouter } from "next/navigation"
 import { useTheme } from "next-themes"
-import { MessageCircle, Moon, Sun } from "lucide-react"
+import { MessageCircle, Moon, Plus, Sun } from "lucide-react"
 
 import {
   Command,
@@ -57,6 +57,10 @@ export function CommandPalette() {
             ))}
           </CommandGroup>
           <CommandGroup heading="Actions">
+            <CommandItem onSelect={() => { setOpen(false); document.dispatchEvent(new Event("forge:quick-log")) }}>
+              <Plus />
+              Quick log
+            </CommandItem>
             <CommandItem
               onSelect={() => {
                 setOpen(false)

@@ -1,4 +1,4 @@
-"use client"
+﻿"use client"
 
 import * as React from "react"
 
@@ -17,6 +17,12 @@ export default function TrainPage() {
   const [prefill, setPrefill] = React.useState<WorkoutPrefill | null>(null)
 
   React.useEffect(() => {
+    const query = new URLSearchParams(window.location.search)
+    if (query.get("tab") === "log") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setTab(query.get("kind") === "cardio" ? "cardio" : "log")
+      return
+    }
     // Picks up a hand-off from Profile's "What should I train?" -> Start button.
     const raw = sessionStorage.getItem(TRAIN_PREFILL_KEY)
     if (!raw) return
@@ -32,7 +38,7 @@ export default function TrainPage() {
   }, [])
 
   const onLogExercise = (session: Session) => {
-    const sets = /^(\d+)\s*×\s*(\d+)$/.exec(session.dose)
+    const sets = /^(\d+)\s*Ã—\s*(\d+)$/.exec(session.dose)
     setPrefill({ exercise: session.exercise, sets: sets?.[1], reps: sets?.[2] })
     setTab("log")
   }
@@ -74,3 +80,4 @@ export default function TrainPage() {
     </div>
   )
 }
+
