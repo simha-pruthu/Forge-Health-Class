@@ -5,6 +5,7 @@ import { Suspense } from "react"
 import { useSearchParams } from "next/navigation"
 import { motion } from "motion/react"
 
+import { DevCredentials } from "@/components/login/dev-credentials"
 import { Button } from "@/components/ui/button"
 import { createClient } from "@/lib/supabase/client"
 
@@ -91,6 +92,8 @@ function LoginCard() {
       <p className="mt-6 text-xs text-muted-foreground">
         Guest data stays in this browser only. Sign in anytime to keep it across devices.
       </p>
+
+      {process.env.NODE_ENV === "development" && <DevCredentials next={next} />}
     </motion.div>
   )
 }
