@@ -16,6 +16,11 @@ import { createClient } from "@/lib/supabase/client"
 import { useForge } from "@/lib/store/context"
 
 export default function ProfilePage() {
+  React.useEffect(() => {
+    const target = window.location.hash.slice(1)
+    if (target) window.setTimeout(() => document.getElementById(target)?.scrollIntoView(), 150)
+  }, [])
+
   return (
     <div className="you-page flex flex-col gap-5">
       <header className="you-header"><div><span className="today-eyebrow">YOUR FORGE</span><h2>You</h2><p>Progress, body, check-ins, and account settings.</p></div><nav className="you-segments"><Link href="/progress">Progress</Link><a href="#body-section">Body</a><Link href="/progress#checkins">Check-ins</Link><Link href="/you/settings">Settings</Link></nav></header>
@@ -79,6 +84,7 @@ function ProfileContent() {
         <MuscleRecoveryMap />
       </Section></div>
 
+      <div id="settings-section" className="flex scroll-mt-6 flex-col gap-4">
       <Section title="Units and goal">
         <UnitsAndGoal />
       </Section>
@@ -105,6 +111,7 @@ function ProfileContent() {
           {user ? "Delete my data" : "Clear guest data"}
         </Button>
       </Section>
+      </div>
     </div>
   )
 }
