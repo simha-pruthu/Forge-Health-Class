@@ -71,6 +71,10 @@ export function ChatPanel({ userId }: { userId: string }) {
 
       if (!res.ok || !res.body) {
         const data = await res.json().catch(() => ({}))
+        if (data.error === "ai_unavailable") {
+          setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, unavailable: true } : m)))
+          return
+        }
         throw new Error(data.error || "Ask Forge is unavailable right now.")
       }
 
@@ -94,6 +98,8 @@ export function ChatPanel({ userId }: { userId: string }) {
             )
           } else if (event.type === "tool") {
             usedLabels.push(event.label)
+          } else if (event.type === "unavailable") {
+            setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, unavailable: true } : m)))
           } else if (event.type === "error") {
             throw new Error(event.message)
           } else if (event.type === "done") {

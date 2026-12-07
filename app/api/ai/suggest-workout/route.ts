@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server"
-import OpenAI from "openai"
 
+import { createOpenAIClient } from "@/lib/ai/client"
+import { createJsonCompletion } from "@/lib/ai/chat-json"
+import { aiUnavailableResponse, isAiUnavailableError } from "@/lib/ai/errors"
 import { suggestWorkoutJsonSchema, type SuggestWorkoutResult } from "@/lib/ai/suggest-workout-schema"
+import { exerciseMuscles, type MuscleId } from "@/lib/muscles"
 import type { MuscleRecovery } from "@/lib/recovery"
 import { createClient } from "@/lib/supabase/server"
 import { today } from "@/lib/today"
@@ -54,28 +57,31 @@ export async function POST(request: Request) {
     .filter(Boolean)
     .join("\n")
 
-  const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
+  if (!process.env.OPENAI_API_KEY) return aiUnavailableResponse()
+  const client = createOpenAIClient()
 
   try {
-    const response = await client.responses.create({
+    const result = await createJsonCompletion<SuggestWorkoutResult>(client, {
       model: process.env.OPENAI_MODEL!,
-      input: [
-        {
-          role: "system",
-          content:
-            "You are a strength & conditioning coach suggesting what to train today. " +
-            "Avoid muscles that are fatigued (low recovery %); prefer exercises that load the freshest " +
-            "muscles. Use only exercise names from the schema's enum. Keep it to what fits in one session.",
-        },
-        { role: "user", content: context },
-      ],
-      text: {
-        format: { type: "json_schema", name: "suggested_workout", strict: true, schema: suggestWorkoutJsonSchema },
-      },
+      system:
+        "You are a strength & conditioning coach suggesting what to train today. " +
+        "Avoid muscles that are fatigued (low recovery %); prefer exercises that load the freshest " +
+        "muscles. Use only exercise names from the schema's enum. Keep it to what fits in one session.",
+      user: context,
+      schema: suggestWorkoutJsonSchema,
     })
-    const result = JSON.parse(response.output_text) as SuggestWorkoutResult
-    return NextResponse.json(result)
-  } catch {
+    // The model sometimes mis-attributes which muscles an exercise primarily loads (JSON
+    // mode has no real schema/fact enforcement) -- cross-check against our own exercise ->
+    // muscle mapping and drop anything that actually hits a muscle under 40% recovery (the
+    // same orange/red threshold the recovery map itself uses) as a prime mover.
+    const recoveryByMuscle = new Map(recovery.map((m) => [m.muscle, m.recoveryPct]))
+    const exercises = result.exercises.filter((ex) => {
+      const primary = exerciseMuscles[ex.exercise]?.primary ?? []
+      return !primary.some((m: MuscleId) => (recoveryByMuscle.get(m) ?? 100) < 40)
+    })
+    return NextResponse.json({ ...result, exercises })
+  } catch (error) {
+    if (isAiUnavailableError(error)) return aiUnavailableResponse()
     return NextResponse.json({ error: "Could not build a suggestion right now. Try again shortly." }, { status: 502 })
   }
 }

@@ -4,6 +4,8 @@ import type * as React from "react"
 import Link from "next/link"
 
 import { ForgeGate } from "@/components/forge-gate"
+import { DailyOutlook } from "@/components/today/daily-outlook"
+import { ProductTour } from "@/components/today/product-tour"
 import { NumberTicker } from "@/components/ui/number-ticker"
 import { format, kgToLb, mlToOz } from "@/lib/parsers/units"
 import { useForge } from "@/lib/store/context"
@@ -18,6 +20,7 @@ export default function TodayPage() {
         <p className="text-muted-foreground">Your daily outlook at a glance.</p>
       </div>
       <ForgeGate>
+        <ProductTour />
         <TodayContent />
       </ForgeGate>
     </div>
@@ -55,7 +58,9 @@ function TodayContent() {
   const latestRecovery = latest("recovery")
 
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="flex flex-col gap-4">
+      <DailyOutlook />
+      <div id="tour-today" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <Tile href="/train" className="sm:col-span-2" label="Training">
         <p className="text-2xl font-semibold">{plan ? `${plan.weeks}-week plan` : "Build a plan"}</p>
       </Tile>
@@ -107,6 +112,7 @@ function TodayContent() {
           <p className="text-xs text-muted-foreground">{latestRecovery.date}</p>
         </Tile>
       )}
+      </div>
     </div>
   )
 }

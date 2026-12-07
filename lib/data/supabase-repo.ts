@@ -112,6 +112,7 @@ export function createSupabaseRepo(supabase: SupabaseClient<Database>, userId: s
           proteinG: r.protein_g ?? undefined,
           carbsG: r.carbs_g ?? undefined,
           fatG: r.fat_g ?? undefined,
+          aiEstimated: r.ai_estimated ?? undefined,
         })),
         water: (waterRes.data ?? []).map((r) => ({ id: r.id, date: r.date, ml: r.ml })),
         checkins: (checkinsRes.data ?? []).map((r) => ({
@@ -231,6 +232,7 @@ export function createSupabaseRepo(supabase: SupabaseClient<Database>, userId: s
           protein_g: row.proteinG ?? null,
           carbs_g: row.carbsG ?? null,
           fat_g: row.fatG ?? null,
+          ai_estimated: row.aiEstimated ?? false,
         })
         .select()
         .single()
@@ -305,6 +307,70 @@ export function createSupabaseRepo(supabase: SupabaseClient<Database>, userId: s
         await supabase.from("daily_metrics").upsert(rows, { onConflict: "user_id,source,kind,date" })
       }
       return result
+    },
+
+    async loadDemoData(bundle) {
+      await Promise.all([
+        bundle.workouts.length
+          ? supabase.from("workout_logs").insert(
+              bundle.workouts.map((r) => ({
+                user_id: userId,
+                date: r.date,
+                exercise: r.exercise,
+                sets: r.sets ?? null,
+                reps: r.reps ?? null,
+                load_kg: r.loadKg ?? null,
+                minutes: r.minutes ?? null,
+              }))
+            )
+          : null,
+        bundle.cardio.length
+          ? supabase.from("cardio_logs").insert(
+              bundle.cardio.map((r) => ({
+                user_id: userId,
+                date: r.date,
+                activity: r.activity,
+                minutes: r.minutes,
+                distance_km: r.distanceKm ?? null,
+                avg_hr: r.avgHr ?? null,
+                notes: r.notes ?? null,
+              }))
+            )
+          : null,
+        bundle.prs.length
+          ? supabase
+              .from("pr_logs")
+              .insert(bundle.prs.map((r) => ({ user_id: userId, date: r.date, exercise: r.exercise, load_kg: r.loadKg, reps: r.reps })))
+          : null,
+        bundle.meals.length
+          ? supabase.from("meals").insert(
+              bundle.meals.map((r) => ({
+                user_id: userId,
+                date: r.date,
+                meal_type: r.mealType,
+                name: r.name,
+                calories: r.calories ?? null,
+                protein_g: r.proteinG ?? null,
+                carbs_g: r.carbsG ?? null,
+                fat_g: r.fatG ?? null,
+                ai_estimated: r.aiEstimated ?? false,
+              }))
+            )
+          : null,
+        bundle.water.length
+          ? supabase.from("water_logs").insert(bundle.water.map((r) => ({ user_id: userId, date: r.date, ml: r.ml })))
+          : null,
+        bundle.checkins.length
+          ? supabase.from("checkins").insert(
+              bundle.checkins.map((r) => ({
+                user_id: userId,
+                date: r.date,
+                weight_kg: r.weightKg ?? null,
+                notes: r.notes ?? null,
+              }))
+            )
+          : null,
+      ])
     },
 
     async clearAll(currentLogs) {

@@ -78,7 +78,12 @@ export default function OnboardingPage() {
 
   const finish = async () => {
     await completeOnboarding(createClient(), user.id)
-    router.push("/")
+    // A full reload, not router.push: the middleware's onboarding gate runs server-side,
+    // and the client router can otherwise reuse an earlier, now-stale redirect back to
+    // /onboarding from before onboarding_completed flipped to true (visiting "/" while
+    // still mid-onboarding, a step or two back, cached that redirect).
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.href = "/"
   }
 
   return (

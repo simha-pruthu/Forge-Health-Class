@@ -80,5 +80,17 @@ export const guestRepo: ForgeRepo = {
     return result
   },
 
+  async loadDemoData(bundle) {
+    const logs = await getLogs()
+    await saveLogs({
+      workouts: [...bundle.workouts.map((r) => ({ ...r, id: newId() })), ...logs.workouts],
+      cardio: [...bundle.cardio.map((r) => ({ ...r, id: newId() })), ...logs.cardio],
+      prs: [...bundle.prs.map((r) => ({ ...r, id: newId() })), ...logs.prs],
+      meals: [...bundle.meals.map((r) => ({ ...r, id: newId() })), ...logs.meals],
+      water: [...bundle.water.map((r) => ({ ...r, id: newId() })), ...logs.water],
+      checkins: [...bundle.checkins.map((r) => ({ ...r, id: newId(), hasPhoto: false })), ...logs.checkins],
+    })
+  },
+
   clearAll: clearAllForgeData,
 }

@@ -9,6 +9,7 @@ export function AskForgeFloatingButton() {
 
   return (
     <button
+      id="tour-ask-forge"
       type="button"
       onClick={() => setOpen(true)}
       aria-label="Ask Forge"

@@ -4,7 +4,9 @@ import * as React from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 
+import { AiUnavailable } from "@/components/ai/ai-unavailable"
 import { Button } from "@/components/ui/button"
+import { AiUnavailableError, postAi } from "@/lib/ai/fetch-ai"
 import type { SuggestWorkoutResult } from "@/lib/ai/suggest-workout-schema"
 import type { MuscleRecovery } from "@/lib/recovery"
 import { useForge } from "@/lib/store/context"
@@ -17,6 +19,7 @@ export function SuggestWorkout({ recovery }: { recovery: MuscleRecovery[] }) {
   const [result, setResult] = React.useState<SuggestWorkoutResult | null>(null)
   const [loading, setLoading] = React.useState(false)
   const [added, setAdded] = React.useState(false)
+  const [unavailable, setUnavailable] = React.useState(false)
 
   if (!user) return null
 
@@ -24,17 +27,13 @@ export function SuggestWorkout({ recovery }: { recovery: MuscleRecovery[] }) {
     setLoading(true)
     setResult(null)
     setAdded(false)
+    setUnavailable(false)
     try {
-      const res = await fetch("/api/ai/suggest-workout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ recovery }),
-      })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error || "Could not build a suggestion.")
-      setResult(data as SuggestWorkoutResult)
+      const data = await postAi<SuggestWorkoutResult>("/api/ai/suggest-workout", { recovery })
+      setResult(data)
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not build a suggestion.")
+      if (error instanceof AiUnavailableError) setUnavailable(true)
+      else toast.error(error instanceof Error ? error.message : "Could not build a suggestion.")
     } finally {
       setLoading(false)
     }
@@ -67,6 +66,12 @@ export function SuggestWorkout({ recovery }: { recovery: MuscleRecovery[] }) {
           {loading ? "Thinking..." : result ? "Regenerate" : "Suggest a workout"}
         </Button>
       </div>
+
+      {unavailable && (
+        <div className="mt-3">
+          <AiUnavailable feature="Workout suggestions" />
+        </div>
+      )}
 
       {result && (
         <div className="mt-3 flex flex-col gap-3">

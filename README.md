@@ -1,27 +1,112 @@
-# Forge Health · Class Edition
+# Forge · Health & Training Coach
 
-Open `index.html` in a browser or serve this folder as a static site. Choose **Load sample data** for a classroom demonstration with fictional measurements. To start fresh, choose **Clear saved data**.
+A full-stack fitness app: track workouts, meals, cardio, PRs, water, and check-ins; import real health
+exports or connect a demo provider; follow an AI-built training plan; see which muscles are fatigued;
+and ask a coach that looks at your own data before answering. Built with Next.js and Supabase.
 
-## Units
+## Setup
 
-The Metrics page has a standalone Units panel (weight: lb/kg, distance: km/mi) that applies everywhere a weight or distance appears — the weight goal, workout log, PRs, progress check-ins, and cardio distance and pace. A change takes effect immediately and is saved on its own, independent of the weight goal form. Values are always stored canonically in kg and km regardless of which unit is currently displayed.
+```bash
+npm install
+cp .env.example .env.local   # fill in the values below
+npm run dev                  # http://localhost:3000
+```
 
-## Import files
+You need a Supabase project (tables + RLS policies already created by the migrations in
+`supabase/migrations/`) and an OpenAI API key for the AI features. The app runs without the OpenAI
+key -- every AI feature shows "not connected yet" instead of crashing (see **AI features** below).
 
-Extract the provider’s archive and select a source before choosing the files.
+### Environment variables (`.env.local`)
 
-| Source | Files | Examples of supported metrics |
+| Variable | Required | Notes |
 | --- | --- | --- |
-| Apple Health | `export.xml` | Body weight, step samples, heart rate, HRV, active energy, sleep samples, workout duration and distance |
-| WHOOP | `physiological_cycles.csv`, `sleeps.csv`, `workouts.csv` | Recovery, daily strain, resting heart rate, HRV, sleep duration, workout duration |
-| Strava | English-language `activities.csv` | Workout duration and distance |
+| `NEXT_PUBLIC_SUPABASE_URL` | yes | Your Supabase project URL. |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | yes | Supabase anon/publishable key. |
+| `OPENAI_API_KEY` | for AI features | A server-side key (never exposed to the client). |
+| `OPENAI_MODEL` | for AI features | Text model for the plan builder, Ask Forge, outlook, and suggestions. |
+| `OPENAI_VISION_MODEL` | for AI features | Vision model for Snap a Meal. |
+| `NEXT_PUBLIC_SITE_URL` | yes | Used for the OAuth redirect (e.g. `http://localhost:3000`). |
+| `FORGE_TEST_EMAIL` / `FORGE_TEST_PASSWORD` | dev + e2e only | A confirmed Supabase account. Powers the dev-only email/password sign-in on `/login` (rendered only when `NODE_ENV=development`, never in production) and the Playwright suite. |
 
-The import size limit is 100 MB per file. Measurements are combined into one daily total per source and kind rather than keeping every raw sample. Steps and overnight sleep each resolve to a single total per day: steps use whichever device recorded more that day instead of adding every device together (so an iPhone and a Watch logging the same walk don't double it), and sleep segments — including overlapping ones from different devices — are merged into one night instead of double-counted. Other metrics average (heart rate, HRV, recovery, strain, resting heart rate, weight) or sum (distance, workout duration, active energy) same-day samples. WHOOP naps are excluded from sleep totals. The page shows the latest daily total for each metric and up to 100 recent days in the history table. Reimporting the same file does not add duplicate totals. Strava files with a single Distance column are read as kilometers.
+## Architecture
 
-The app processes files locally. Metrics and progress photos are stored in this browser's IndexedDB, which isn't limited by localStorage's much smaller quota; photos are downscaled before saving. Goals and preferences are saved in localStorage. On a shared device, use sample data or clear your saved data before leaving. Exercise links open YouTube search results for the selected movement.
+```mermaid
+flowchart TB
+    subgraph Browser
+        UI["Next.js App Router UI\n(Today, Train, Fuel, Progress, Profile)"]
+        Guest["Guest backend\nIndexedDB (idb-keyval)"]
+    end
+    subgraph Server["Next.js server"]
+        Routes["/api/ai/* routes\n(plan, chat, suggest-workout, outlook, meal)"]
+        Auth["Supabase auth helpers\n(proxy.ts, server/browser clients)"]
+    end
+    subgraph Supabase
+        DB[("Postgres + RLS\nprofiles, plans, workout_logs, cardio_logs,\npr_logs, meals, water_logs, checkins,\ndaily_metrics, connections, chat_messages, ai_usage")]
+        Storage[("Storage\ncheck-in photos")]
+    end
+    OpenAI[["OpenAI Responses API\n(text + vision, structured outputs)"]]
 
-## Training and logs
+    UI -- "signed in" --> Auth
+    Auth --> DB
+    UI -- "guest" --> Guest
+    UI --> Routes
+    Routes --> Auth
+    Routes --> DB
+    Routes --> OpenAI
+    UI --> Storage
+```
 
-Use the top navigation to switch between Dashboard, Training, Meals, Cardio, PRs, Water, Metrics, and Progress. Training has the Original Forge 21-week progression, Balanced, Strength focus, and Cardio focus templates, plus a fully custom option, for plans of 2, 4, 6, 8, 10, 12, 16, or 21 weeks (new plans default to 8 weeks on the Balanced template). Each plan repeats its editable weekly schedule from the selected start date. Use **Customize this week only** to make an exception for any week. Workout logs record completed sets, reps, or minutes separately.
+One `ForgeRepo` interface (`lib/data/types.ts`) has two implementations -- `guest-repo.ts`
+(IndexedDB) and `supabase-repo.ts` (Postgres, RLS-scoped to the signed-in user) -- so every page
+calls the same `useForge()` hook regardless of whether anyone is signed in. Signing in offers to
+import whatever was logged as a guest.
 
-Meals, cardio, PRs, water, and progress entries are saved in this browser. Progress photos accept JPEG, PNG, and WebP up to 1 MB and are downscaled to about 800px before being saved. Clear saved data on the Metrics page to reset the dashboard, plan, trackers, and photos.
+## Features
+
+- **Onboarding**: goal, demo or file-based app connections (Strava/WHOOP/Garmin/Oura demo data,
+  or real Apple Health/WHOOP/Strava file imports), an AI-built training plan.
+- **Today**: a daily outlook headline (cached per day), training/meals/cardio/water/goal at a
+  glance, and a first-visit product tour.
+- **Train**: a weekly plan (templates or AI-built, customizable per week), a workout logger, PRs.
+- **Fuel**: meal and water logging, plus Snap a Meal -- photograph a plate and get an editable
+  calorie/macro estimate.
+- **Progress**: trends for weight, sleep, recovery, and more, plus photo check-ins.
+- **Profile**: units, weight goal, connected apps, the Muscle Recovery Map ("what should I train?"),
+  file imports, and a one-click demo data loader.
+- **Ask Forge**: a chat coach with tool access to your own workouts, meals, cardio, plan, and
+  recovery -- never guesses a number it hasn't looked up, and always ends with "Not medical advice."
+
+### AI features and graceful failure
+
+The plan builder, Ask Forge, workout suggestions, the daily outlook, and Snap a Meal all call
+OpenAI from server routes only. Every one of those routes returns a consistent
+`{ error: "ai_unavailable" }` response when `OPENAI_API_KEY` is missing or invalid, and every
+corresponding UI shows a plain "AI is not connected yet" card instead of an error or a crash. The
+AI plan builder additionally offers a non-AI default 8-week plan so onboarding is never blocked.
+
+## Testing
+
+```bash
+npm run lint     # ESLint
+npm run test     # Vitest unit tests (lib/**/*.test.ts)
+npm run build    # Next.js production build
+npm run e2e       # Playwright end-to-end suite (needs the dev server + FORGE_TEST_* account)
+```
+
+`npm run e2e` covers: sign-in, onboarding (goal, demo-connect, AI plan), logging a workout, Ask
+Forge, and the Muscle Recovery Map (a logged leg day shows up fatigued and the AI suggestion avoids
+legs). Steps that call OpenAI are skipped gracefully (not failed) when the key isn't configured.
+
+## Demo script (5 minutes)
+
+1. **Sign in** (or stay a guest) and land on **Today** -- point out the first-visit tour, the daily
+   outlook card, and the bento of today's numbers.
+2. **Profile → Load demo account data** -- one click fills 60 days of metrics, workouts, meals,
+   PRs, cardio, water, and check-ins, so every screen below has something real to show.
+3. **Profile → Muscle Recovery Map** -- tap a muscle to see its recovery % and last trained date;
+   click **Suggest a workout** to see it steer away from fatigued muscles.
+4. **Train** -- show the weekly plan, log a set, and open **Rebuild with AI** to regenerate it.
+5. **Fuel → Snap a meal** -- photograph food and show the editable "AI estimate -- please check"
+   confirmation sheet before saving.
+6. **Ask Forge** (bottom-right, or `Ctrl+K`) -- ask "Why is my recovery down this week?" and point
+   out the cited numbers, the "Used: ..." data chips, and the medical-advice disclaimer.

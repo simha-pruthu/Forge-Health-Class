@@ -30,8 +30,21 @@ export default function ProfilePage() {
 }
 
 function ProfileContent() {
-  const { user, clearAll } = useForge()
+  const { user, clearAll, loadDemoData } = useForge()
   const router = useRouter()
+  const [loadingDemo, setLoadingDemo] = React.useState(false)
+
+  const loadDemo = async () => {
+    setLoadingDemo(true)
+    try {
+      await loadDemoData()
+      toast.success("Loaded 60 days of demo data.")
+    } catch {
+      toast.error("Could not load demo data. Try again.")
+    } finally {
+      setLoadingDemo(false)
+    }
+  }
 
   const signOut = async () => {
     const supabase = createClient()
@@ -73,6 +86,18 @@ function ProfileContent() {
             </Button>
           </div>
         )}
+      </Section>
+
+      <Section title="Demo data">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-muted-foreground">
+            Adds 60 days of realistic sample metrics, workouts, meals, PRs, cardio, water, check-ins,
+            and an active plan, so every screen has something to show.
+          </p>
+          <Button variant="outline" size="sm" disabled={loadingDemo} onClick={() => void loadDemo()}>
+            {loadingDemo ? "Loading..." : "Load demo account data"}
+          </Button>
+        </div>
       </Section>
 
       {user && <ConnectedApps userId={user.id} />}

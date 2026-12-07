@@ -23,7 +23,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="px-2 py-3 text-lg font-semibold">
           Forge<span className="text-primary">.</span>
         </div>
-        <nav className="mt-4 flex flex-1 flex-col gap-1">
+        <nav id="tour-nav" className="mt-4 flex flex-1 flex-col gap-1">
           {navItems.map((item) => {
             const active =
               item.href === "/" ? pathname === "/" : pathname.startsWith(item.href)
@@ -31,6 +31,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
+                id={item.href === "/profile" ? "tour-profile" : undefined}
                 className={cn(
                   "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
                   active && "bg-accent text-foreground"
