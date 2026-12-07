@@ -3,14 +3,11 @@
 Static site: `index.html`, `app.js` (imports, metrics, goal, exercise library), `forge.js` (routing, trackers, planner), `theme.js`, `style.css`. No build step, no backend. Data lives in `localStorage` under `forge-health-class-v1` (metrics/goal) and `forge-class-tracker-v1` (plan/logs/photos).
 
 ## Rules
-- Forge v2 build (see `PLAN.md`, follow it phase by phase, one phase per session):
-  - **Stack** (PLAN.md §1): Next.js (App Router) + TypeScript, Tailwind + shadcn/ui, Motion/Magic UI/NumberFlow/Sonner/cmdk/Vaul/Lucide/canvas-confetti, shadcn charts (Recharts), `react-activity-calendar`, `body-muscles`. Supabase Auth (Google + GitHub + guest) and Postgres with RLS. OpenAI called only from server route handlers. Hosted on Vercel. Health connectors are demo-mode plus real file imports (Apple Health XML, WHOOP/Strava CSV).
-  - **Non-negotiables** (PLAN.md §2): secrets only in `.env.local`/Vercel env, never committed, never used client-side; RLS (`user_id = auth.uid()`) on every table; every AI health answer cites its numbers and shows "Not medical advice"; port the existing parsing logic into `lib/parsers/*.ts` as pure, unit-tested functions with matching behavior; keep the old static app live at `/legacy`; mobile-first (390px), one primary action per screen.
-  - **Design** (PLAN.md §4): dark-first (`#0A0A0B` background, `#111214` cards, `#1F2125` borders, 16px radius), one accent Forge green `#22C55E` plus recovery semantics (green/amber/red), Geist Sans/Mono, bento-grid layout, subtle stagger/scale motion respecting `prefers-reduced-motion`, skeleton loaders (not spinners), Sonner toasts auto-hiding at 4s, empty states that always show a next action.
+- Keep it a static site that runs on GitHub Pages. No frameworks, no bundler, CDN-loaded ES modules are OK;
 - Keep vanilla JS style: `'use strict'`, `element()` / `$()` helpers, `textContent` only (never `innerHTML` with user data).
 - Keep existing saved data working: migrate old localStorage data, never silently drop it.
 - One bug per commit, message `fix(#N): ...`.
-- Tests: `npm run build`, `npm run lint`, and `npm run test` (Vitest, parsers) must all stay clean. `tests/e2e.py` (the old static-page Playwright/Python suite) is retired; Phase 7 adds Playwright tests for the new app. `tests/fixtures/*` stays -- `lib/parsers/*.test.ts` reads from it via `tests/helpers.ts`.
+- After each fix, run the tests: `python -m http.server 8765` in the repo, then `python tests/e2e.py`. A fix is done when its checks pass and no other check regresses.
 
 ## Bug list (from 2026-12-06 test report, commit e9b0d37)
 1. HIGH: Large imports exceed localStorage (~5 MB) and are lost on reload. Move metrics storage to IndexedDB; store daily aggregates instead of every raw sample; keep a clear message if storage still fails.
@@ -26,3 +23,10 @@ Static site: `index.html`, `app.js` (imports, metrics, goal, exercise library), 
 11. LOW: Water quick-add (forge.js ~214) calls `crypto.randomUUID()` with no fallback; crashes on plain HTTP. Use one shared `newId()` helper everywhere.
 12. LOW: Planner defaults to 21 weeks + Balanced; README says 2-16 weeks and 4 templates. Default to 8 weeks; update README to match the code.
 13. LOW: Status toast never hides and covers content; log dates accept the future. Auto-hide toast after ~4 s (keep `role="status"`); set `max` = today on date inputs.
+
+## Database safety
+- Never run SQL against the live Supabase project (no DROP/DELETE/TRUNCATE/UPDATE). Demo-data
+  loads and test resets go through the app's own Supabase client, as the signed-in user, with a
+  `user_id` filter -- the same path real user actions take, never a direct database connection.
+- Schema changes are a migration FILE only (`supabase/migrations/`). Never apply one yourself:
+  tell the user and they'll apply it (Claude chat has the access to do so).
