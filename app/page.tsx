@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { Activity, ArrowLeft, ArrowRight, Clock3, Dumbbell, Flame, Moon, Plus, Sparkles, Droplets, Weight } from "lucide-react"
+import { Activity, ArrowLeft, ArrowRight, Clock3, Dumbbell, Flame, Moon, Plus, Sparkles, Droplets, Weight, Music2 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useTheme } from "next-themes"
 import { ForgeGate } from "@/components/forge-gate"
@@ -11,6 +11,9 @@ import { useAskForge } from "@/lib/ask-forge/context"
 import { kgToLb } from "@/lib/parsers/units"
 import { today } from "@/lib/today"
 import { Button } from "@/components/ui/button"
+import { SuggestedChips } from "@/components/suggestions/suggested-chips"
+import { useForgeActions } from "@/lib/forge-actions/context"
+import { AIUnavailable } from "@/components/forged"
 
 export default function TodayPage() {
   return <ForgeGate><TodayContent /></ForgeGate>
@@ -19,6 +22,7 @@ export default function TodayPage() {
 function TodayContent() {
   const { metrics, logs, profile, plan, user } = useTodayNumbers()
   const { setOpen } = useAskForge()
+  const { openAction } = useForgeActions()
   const router = useRouter()
   const { theme, setTheme } = useTheme()
   const [aiUnavailable, setAiUnavailable] = React.useState(false)
@@ -58,13 +62,14 @@ function TodayContent() {
         <Link href="/metric/recovery" className="today-gauge-link" aria-label="View recovery details"><SegmentGauge value={recovery} size={360}/></Link><div className="today-score-label">{recovery == null ? "Connect a recovery source" : "A strong day to make progress"}</div>
         <div className="today-subscores"><Link href="/metric/sleep"><SubScore label="Sleep" value={sleepValue} color="var(--sleep)"/></Link><Link href="/metric/load"><SubScore label="Load" value={load == null ? "—" : `${load}`} color="var(--accent)"/></Link><Link href="/metric/hrv"><SubScore label="HRV" value={metric("hrv") == null ? "—" : `${metric("hrv")} ms`} color="var(--water)"/></Link></div>
         {!aiUnavailable && recovery != null && <InsightRow><>{recovery}% recovered{sleep != null ? ` and ${sleep.toFixed(1)} h sleep` : ""} — ready for your next session.</></InsightRow>}
-        {aiUnavailable && recovery != null && <div className="today-ai-unavailable"><Sparkles size={16}/><span>AI isn’t connected yet. Your readiness numbers are shown from your data.</span></div>}
+        {aiUnavailable && <AIUnavailable fallbackTitle="Use your readiness data"><p>Daily outlook isn’t available right now. Your recovery values and training plan are still here.</p></AIUnavailable>}
+        <SuggestedChips surface="today" count={3} layout="horizontal"/>
         {recovery == null && <div className="today-ai-unavailable"><Sparkles size={16}/><span>Connect an app to see recovery. <Link href="/profile">Connect an app →</Link></span></div>}
       </HeroPanel>
       <HeroPanel className="today-session"><div className="today-cardhead"><div><span className="today-eyebrow">Your training</span><h2>Today’s session</h2></div><Link href="/train" className="today-more">Plan <ArrowRight size={15}/></Link></div>
         {session ? <><div className="today-session-hero"><span className="today-tag">{session.mode || "Training"}</span><h3>{session.exercise || session.mode}</h3><div className="today-session-meta"><span><Clock3 size={14}/>45 min</span><span><Activity size={14}/>{session.dose}</span></div></div><div className="today-exercise"><span>1</span><div><b>{session.exercise || "Planned workout"}</b><small>{session.dose}</small></div><span className="today-muscle">{session.mode}</span></div><Button onClick={() => router.push("/train")} className="today-start"><Dumbbell size={16}/> Start session</Button></> : <div className="today-no-session"><p>No session planned for today.</p><Link href="/train">Build your week <ArrowRight size={16}/></Link></div>}
       </HeroPanel>
-      <HeroPanel className="today-ask"><AIOrb size={84}/><h2>Ask Forge</h2><p>Questions about your recovery, training or food.</p><button onClick={() => setOpen(true)} className="today-prompt"><Sparkles size={15}/>Why should I focus today?</button><button onClick={() => setOpen(true)} className="today-prompt"><Sparkles size={15}/>Help me plan my week</button><button onClick={() => setOpen(true)} className="today-prompt"><Sparkles size={15}/>Am I eating enough protein?</button><button onClick={() => setOpen(true)} className="today-ask-open">Ask Forge a question <ArrowRight size={15}/></button></HeroPanel>
+      <HeroPanel className="today-ask"><AIOrb size={84}/><h2>Ask Forge</h2><p>Questions about your recovery, training or food.</p><button onClick={() => setOpen(true)} className="today-prompt"><Sparkles size={15}/>Why should I focus today?</button><button onClick={() => setOpen(true)} className="today-prompt"><Sparkles size={15}/>Help me plan my week</button><button onClick={() => setOpen(true)} className="today-prompt"><Sparkles size={15}/>Am I eating enough protein?</button><button onClick={() => setOpen(true)} className="today-ask-open">Ask Forge a question <ArrowRight size={15}/></button><button className="today-music-button" onClick={() => openAction("music", "")}><span className="today-music-icon"><Music2 size={17}/></span><span><b>Workout music</b><small>Make a mix for today</small></span><ArrowRight size={15}/></button></HeroPanel>
       <HeroPanel className="today-tile"><div className="today-tile-top"><span className="today-metric-icon sleep"><Moon/></span><span className="today-chip">Last 7 nights</span></div><MiniBars values={stepsBars}/><div className="today-tile-value"><strong>{sleepValue}</strong><span>Sleep</span></div><Link href="/metric/sleep" className="today-tile-link" aria-label="View sleep details"/></HeroPanel>
       <HeroPanel className="today-tile"><div className="today-tile-top"><span className="today-metric-icon cal"><Flame/></span><span className="today-caption">{calories.toLocaleString()} / 2,300</span></div><SegmentBar value={calories} total={2300} color="var(--cal)"/><div className="today-tile-value"><strong>{calories.toLocaleString()}<small>kcal</small></strong><span>Calories</span></div><Link href="/metric/calories" className="today-tile-link" aria-label="View calorie details"/></HeroPanel>
       <HeroPanel className="today-tile"><div className="today-tile-top"><span className="today-metric-icon water"><Droplets/></span><Link href="/metric/water" className="today-icon-small" aria-label="View water details"><Plus size={16}/></Link></div><DotMeter value={Math.min(8, Math.round(waterL / Math.max(waterGoal, 1) * 8))}/><div className="today-tile-value"><strong>{waterL.toFixed(1)}<small>/ {waterGoal.toFixed(1)} L</small></strong><span>Water</span></div><Link href="/metric/water" className="today-tile-link" aria-label="View water details"/></HeroPanel>
