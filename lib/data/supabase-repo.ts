@@ -73,6 +73,7 @@ export function createSupabaseRepo(supabase: SupabaseClient<Database>, userId: s
             sessions: (planRow.sessions as unknown as Session[]) ?? [],
             phases: (planRow.phases as Record<number, string>) ?? {},
             overrides: (planRow.overrides as unknown as Record<number, Session[]>) ?? {},
+            rationale: planRow.rationale ?? undefined,
           }
         : null
 
@@ -163,8 +164,9 @@ export function createSupabaseRepo(supabase: SupabaseClient<Database>, userId: s
         phases: plan.phases as unknown as NonNullable<Json>,
         sessions: plan.sessions as unknown as NonNullable<Json>,
         overrides: plan.overrides as unknown as NonNullable<Json>,
-        created_by: "user",
+        created_by: plan.rationale ? "ai" : "user",
         active: true,
+        rationale: plan.rationale ?? null,
       }
       const { data, error } = await supabase.from("plans").upsert(row).select().single()
       if (error || !data) return plan

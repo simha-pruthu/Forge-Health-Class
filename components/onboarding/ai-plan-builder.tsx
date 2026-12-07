@@ -1,0 +1,144 @@
+"use client"
+
+import * as React from "react"
+import { motion } from "motion/react"
+import { toast } from "sonner"
+
+import { Button } from "@/components/ui/button"
+import { Textarea } from "@/components/ui/textarea"
+import { youtubeFormLink } from "@/lib/exercise-library"
+import { weekdays } from "@/lib/exercise-library"
+import type { PlanRequest, PlanResult } from "@/lib/ai/plan-schema"
+import { useForge } from "@/lib/store/context"
+
+export function AiPlanBuilder({
+  request,
+  onSaved,
+}: {
+  request: Omit<PlanRequest, "adjustment">
+  onSaved?: () => void
+}) {
+  const { applyAiPlan } = useForge()
+  const [result, setResult] = React.useState<PlanResult | null>(null)
+  const [loading, setLoading] = React.useState(false)
+  const [adjustment, setAdjustment] = React.useState("")
+  const [error, setError] = React.useState("")
+
+  const build = React.useCallback(
+    async (extra?: string) => {
+      setLoading(true)
+      setError("")
+      try {
+        const res = await fetch("/api/ai/plan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...request, adjustment: extra }),
+        })
+        const data = await res.json()
+        if (!res.ok) throw new Error(data.error || "The plan builder is unavailable.")
+        setResult(data as PlanResult)
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Something went wrong.")
+      } finally {
+        setLoading(false)
+      }
+    },
+    [request]
+  )
+
+  React.useEffect(() => {
+    // Builds once on mount; "Regenerate"/"Adjust" trigger it explicitly after.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void build()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  if (loading && !result) {
+    return (
+      <div className="flex flex-col items-center gap-3 py-10 text-center">
+        <div className="size-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+        <p className="text-sm text-muted-foreground">Building your plan...</p>
+      </div>
+    )
+  }
+
+  if (error && !result) {
+    return (
+      <div className="flex flex-col items-center gap-3 py-10 text-center">
+        <p className="text-sm text-destructive">{error}</p>
+        <Button onClick={() => build()}>Try again</Button>
+      </div>
+    )
+  }
+
+  if (!result) return null
+
+  const byDay = weekdays.map((day) => ({
+    day,
+    sessions: result.sessions.filter((s) => s.day === day),
+  }))
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.25 }}
+      className="flex flex-col gap-4"
+    >
+      <p className="text-sm text-muted-foreground">{result.rationale}</p>
+
+      <div className="grid gap-2 sm:grid-cols-2">
+        {byDay.map(({ day, sessions }) => (
+          <div key={day} className="rounded-lg border border-border p-3">
+            <h3 className="text-sm font-semibold">{day}</h3>
+            {!sessions.length && <p className="mt-1 text-xs text-muted-foreground">Rest</p>}
+            {sessions.map((s, i) => (
+              <div key={i} className="mt-2">
+                <p className="text-sm font-medium">{s.exercise}</p>
+                <p className="text-xs text-muted-foreground">
+                  {s.mode} · {s.dose}
+                </p>
+                <a
+                  href={youtubeFormLink(s.exercise)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs font-medium text-primary underline-offset-2 hover:underline"
+                >
+                  Form videos ↗
+                </a>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <Textarea
+          placeholder="Want something different? e.g. 'more cardio, less upper body'"
+          value={adjustment}
+          onChange={(e) => setAdjustment(e.target.value)}
+          maxLength={300}
+        />
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            disabled={loading}
+            onClick={() => build(adjustment || "Regenerate with a different exercise mix.")}
+          >
+            {loading ? "Working..." : adjustment ? "Adjust" : "Regenerate"}
+          </Button>
+          <Button
+            disabled={loading}
+            onClick={() => {
+              applyAiPlan(result)
+              toast.success("Plan saved.")
+              onSaved?.()
+            }}
+          >
+            Looks good
+          </Button>
+        </div>
+      </div>
+    </motion.div>
+  )
+}

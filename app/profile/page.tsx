@@ -1,13 +1,16 @@
 "use client"
 
-import type * as React from "react"
+import * as React from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { toast } from "sonner"
 
 import { ForgeGate } from "@/components/forge-gate"
 import { ImportFiles } from "@/components/profile/import-files"
 import { UnitsAndGoal } from "@/components/profile/units-and-goal"
 import { Button } from "@/components/ui/button"
+import { disconnectProvider, listConnections, type Connection } from "@/lib/onboarding/connections"
+import { restartOnboarding } from "@/lib/onboarding/profile-fields"
 import { createClient } from "@/lib/supabase/client"
 import { useForge } from "@/lib/store/context"
 
@@ -35,6 +38,12 @@ function ProfileContent() {
     router.push("/login")
   }
 
+  const restart = async () => {
+    if (!user) return
+    await restartOnboarding(createClient(), user.id)
+    router.push("/onboarding")
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <Section title="Account">
@@ -44,9 +53,14 @@ function ProfileContent() {
               Signed in as <span className="text-foreground">{user.email}</span>. Your data syncs to
               this account across devices.
             </p>
-            <Button variant="outline" size="sm" onClick={signOut}>
-              Sign out
-            </Button>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={restart}>
+                Restart onboarding
+              </Button>
+              <Button variant="outline" size="sm" onClick={signOut}>
+                Sign out
+              </Button>
+            </div>
           </div>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -59,6 +73,8 @@ function ProfileContent() {
           </div>
         )}
       </Section>
+
+      {user && <ConnectedApps userId={user.id} />}
 
       <Section title="Units and goal">
         <UnitsAndGoal />
@@ -86,6 +102,48 @@ function ProfileContent() {
         </Button>
       </Section>
     </div>
+  )
+}
+
+function ConnectedApps({ userId }: { userId: string }) {
+  const [connections, setConnections] = React.useState<Connection[] | null>(null)
+
+  const refresh = React.useCallback(() => {
+    listConnections(createClient(), userId).then(setConnections)
+  }, [userId])
+
+  React.useEffect(() => {
+    refresh()
+  }, [refresh])
+
+  if (!connections?.length) return null
+
+  return (
+    <Section title="Connected apps">
+      <div className="flex flex-col gap-2">
+        {connections.map((c) => (
+          <div key={c.provider} className="flex items-center justify-between gap-3 text-sm">
+            <span>
+              {c.provider}{" "}
+              <span className="text-muted-foreground">
+                · {c.mode === "demo" ? "Demo" : "File"} · {c.daysImported ?? 0} days
+              </span>
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={async () => {
+                await disconnectProvider(createClient(), userId, c.provider)
+                refresh()
+                toast.success(`${c.provider} disconnected.`)
+              }}
+            >
+              Disconnect
+            </Button>
+          </div>
+        ))}
+      </div>
+    </Section>
   )
 }
 

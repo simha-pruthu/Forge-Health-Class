@@ -25,6 +25,7 @@ import { useForge } from "@/lib/store/context"
 import type { Session } from "@/lib/store/types"
 import { today } from "@/lib/today"
 
+import { RebuildWithAi } from "./rebuild-with-ai"
 import { SessionForm } from "./session-form"
 
 const weekOptions = [2, 4, 6, 8, 10, 12, 16, 21]
@@ -51,7 +52,10 @@ export function Planner({
   return (
     <div className="flex flex-col gap-4">
       <Card>
-        <h2 className="text-lg font-semibold">Workout planner</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold">Workout planner</h2>
+          <RebuildWithAi />
+        </div>
         <p className="text-sm text-muted-foreground">
           Choose a template and start date. Customize the repeating schedule or edit one week
           independently.

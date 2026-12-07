@@ -10,6 +10,7 @@ import { createSupabaseRepo } from "@/lib/data/supabase-repo"
 import type { ForgeRepo, LogKind } from "@/lib/data/types"
 import { buildPlan } from "@/lib/plan"
 import { createClient } from "@/lib/supabase/client"
+import { today } from "@/lib/today"
 
 import type {
   CardioLog,
@@ -18,6 +19,7 @@ import type {
   Goal,
   Logs,
   Meal,
+  Plan,
   PrLog,
   Profile,
   Session,
@@ -40,6 +42,7 @@ interface ForgeStore extends ForgeData {
   removeEntry: (kind: LogKind, id: string) => void
   getPhotoUrl: (id: string) => Promise<string | null>
   createOrUpdatePlan: (weeks: number, template: string, start: string) => void
+  applyAiPlan: (result: { weeks: number; rationale: string; sessions: Session[] }) => void
   toggleCustomizeWeek: (week: number) => void
   updatePlanSessions: (target: "repeating" | number, sessions: Session[]) => void
   importMetrics: (raw: RawMetric[]) => Promise<number>
@@ -155,6 +158,21 @@ export function ForgeProvider({
 
       createOrUpdatePlan: (weeks, template, start) => {
         const optimistic = buildPlan(data.plan, weeks, template, start)
+        setData((prev) => (prev ? { ...prev, plan: optimistic } : prev))
+        void repo.savePlan(optimistic).then((saved) => {
+          if (saved) setData((prev) => (prev ? { ...prev, plan: saved } : prev))
+        })
+      },
+      applyAiPlan: (result) => {
+        const optimistic: Plan = {
+          weeks: result.weeks,
+          template: "Custom",
+          start: today(),
+          sessions: result.sessions,
+          phases: {},
+          overrides: {},
+          rationale: result.rationale,
+        }
         setData((prev) => (prev ? { ...prev, plan: optimistic } : prev))
         void repo.savePlan(optimistic).then((saved) => {
           if (saved) setData((prev) => (prev ? { ...prev, plan: saved } : prev))

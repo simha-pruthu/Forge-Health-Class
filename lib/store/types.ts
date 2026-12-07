@@ -31,6 +31,8 @@ export interface Plan {
   sessions: Session[]
   phases: Record<number, string>
   overrides: Record<number, Session[]>
+  /** Set on an AI-built plan: the model's one-line "why". */
+  rationale?: string
 }
 
 interface LogBase {
