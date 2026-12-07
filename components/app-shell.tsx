@@ -7,6 +7,7 @@ import { Search } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import { AskForgeFloatingButton } from "@/components/ask-forge/floating-button"
 import { GuestImportBanner } from "@/components/guest-import-banner"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { navItems } from "@/lib/nav-items"
@@ -96,6 +97,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })}
         </nav>
       </div>
+
+      <AskForgeFloatingButton />
     </div>
   )
 }

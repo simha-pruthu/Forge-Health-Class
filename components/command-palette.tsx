@@ -3,7 +3,7 @@
 import * as React from "react"
 import { useRouter } from "next/navigation"
 import { useTheme } from "next-themes"
-import { Moon, Sun } from "lucide-react"
+import { MessageCircle, Moon, Sun } from "lucide-react"
 
 import {
   Command,
@@ -14,12 +14,14 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command"
+import { useAskForge } from "@/lib/ask-forge/context"
 import { navItems } from "@/lib/nav-items"
 
 export function CommandPalette() {
   const [open, setOpen] = React.useState(false)
   const router = useRouter()
   const { resolvedTheme, setTheme } = useTheme()
+  const { setOpen: setAskForgeOpen } = useAskForge()
 
   React.useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -55,6 +57,15 @@ export function CommandPalette() {
             ))}
           </CommandGroup>
           <CommandGroup heading="Actions">
+            <CommandItem
+              onSelect={() => {
+                setOpen(false)
+                setAskForgeOpen(true)
+              }}
+            >
+              <MessageCircle />
+              Ask Forge
+            </CommandItem>
             <CommandItem
               onSelect={() => {
                 setOpen(false)

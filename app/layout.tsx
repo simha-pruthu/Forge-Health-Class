@@ -9,6 +9,8 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ForgeProvider } from "@/lib/store/context";
 import { createClient } from "@/lib/supabase/server";
+import { AskForgeProvider } from "@/lib/ask-forge/context";
+import { AskForgeDrawer } from "@/components/ask-forge/ask-forge-drawer";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -40,11 +42,14 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         <ThemeProvider>
           <ForgeProvider initialUser={user}>
-            <TooltipProvider>
-              <AppShell>{children}</AppShell>
-              <CommandPalette />
-              <Toaster position="bottom-center" duration={4000} />
-            </TooltipProvider>
+            <AskForgeProvider>
+              <TooltipProvider>
+                <AppShell>{children}</AppShell>
+                <CommandPalette />
+                <AskForgeDrawer />
+                <Toaster position="bottom-center" duration={4000} />
+              </TooltipProvider>
+            </AskForgeProvider>
           </ForgeProvider>
         </ThemeProvider>
       </body>
