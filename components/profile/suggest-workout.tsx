@@ -11,7 +11,7 @@ import { today } from "@/lib/today"
 import { TRAIN_PREFILL_KEY } from "@/lib/train-handoff"
 import { AIUnavailable } from "@/components/forged"
 
-export function SuggestWorkout({ recovery }: { recovery: MuscleRecovery[] }) {
+export function SuggestWorkout({ recovery, autoRun = false }: { recovery: MuscleRecovery[]; autoRun?: boolean }) {
   const { addWorkout } = useForge()
   const router = useRouter()
   const [result, setResult] = React.useState<SuggestWorkoutResult | null>(null)
@@ -39,6 +39,14 @@ export function SuggestWorkout({ recovery }: { recovery: MuscleRecovery[] }) {
       setLoading(false)
     }
   }
+
+  React.useEffect(() => {
+    if (!autoRun) return
+    const timer = window.setTimeout(() => void suggest(), 0)
+    return () => window.clearTimeout(timer)
+    // The sheet mounts once per action request.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoRun])
 
   const start = () => {
     if (!result?.exercises.length) return

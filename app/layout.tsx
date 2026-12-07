@@ -11,6 +11,8 @@ import { ForgeProvider } from "@/lib/store/context";
 import { createClient } from "@/lib/supabase/server";
 import { AskForgeProvider } from "@/lib/ask-forge/context";
 import { AskForgeDrawer } from "@/components/ask-forge/ask-forge-drawer";
+import { ForgeActionSheets } from "@/components/suggestions/forge-action-sheets";
+import { ForgeActionsProvider } from "@/lib/forge-actions/context";
 
 const manrope = Manrope({
   variable: "--font-manrope",
@@ -38,12 +40,15 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <ThemeProvider>
           <ForgeProvider initialUser={user}>
             <AskForgeProvider>
-              <TooltipProvider>
-                <AppShell>{children}</AppShell>
-                <CommandPalette />
-                <AskForgeDrawer />
-                <Toaster position="bottom-center" duration={4000} />
-              </TooltipProvider>
+              <ForgeActionsProvider>
+                <TooltipProvider>
+                  <AppShell>{children}</AppShell>
+                  <CommandPalette />
+                  <AskForgeDrawer />
+                  <ForgeActionSheets />
+                  <Toaster position="bottom-center" duration={4000} />
+                </TooltipProvider>
+              </ForgeActionsProvider>
             </AskForgeProvider>
           </ForgeProvider>
         </ThemeProvider>

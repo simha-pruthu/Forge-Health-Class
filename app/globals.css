@@ -367,4 +367,65 @@
 .onboarding-shell input[type="range"] { accent-color:var(--accent-strong); }
 @media(max-width:640px) { .onboarding-shell { padding:22px 18px; justify-content:flex-start; } .onboarding-shell>div:first-child { margin:28px 0 26px; } .onboarding-shell h2 { font-size:26px; } }
 
+.suggestion-wrap { display:flex; min-width:0; flex-direction:column; gap:8px; }
+.suggestion-list { display:flex; min-width:0; flex-wrap:wrap; gap:8px; }
+.suggestion-list.horizontal { flex-wrap:nowrap; overflow-x:auto; padding:2px 1px 6px; scrollbar-width:none; }
+.suggestion-list.horizontal::-webkit-scrollbar { display:none; }
+.suggestion-list.grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.suggestion-chip { display:inline-flex; min-height:40px; max-width:100%; align-items:center; justify-content:space-between; gap:8px; border:1px solid var(--border); border-radius:999px; background:var(--surface-2); padding:8px 13px; color:var(--text); font-size:12px; font-weight:600; text-align:left; cursor:pointer; transition:transform .18s,border-color .18s; }
+.suggestion-chip:hover { transform:translateY(-1px); border-color:var(--accent-strong); }
+.suggestion-list.horizontal .suggestion-chip { flex:0 0 auto; }
+.suggestion-list.grid .suggestion-chip { border-radius:16px; min-height:48px; }
+.suggestion-chip svg { flex:none; color:var(--accent-strong); }
+.suggestion-more { align-self:center; min-height:36px; border:0; background:transparent; color:var(--text-2); font-size:12px; font-weight:700; cursor:pointer; }
+.suggestion-loading { display:flex; align-items:center; gap:7px; color:var(--text-3); font-size:12px; }
+.suggestion-loading svg { color:var(--accent-strong); }
+.ask-capabilities { margin-top:10px; color:var(--text-2); font-size:12px; text-align:left; }
+.ask-capabilities summary { min-height:40px; display:flex; align-items:center; cursor:pointer; font-weight:700; }
+.ask-capabilities ul { display:grid; gap:6px; padding:0 0 10px 17px; }
+.ask-capabilities b { color:var(--text); }
+.today-music-icon,.forge-sheet-icon { width:38px;height:38px;display:grid;place-items:center;border-radius:50%;background:var(--accent-soft);color:var(--accent-strong); }
+.today-music-button { width:100%;display:flex;align-items:center;gap:10px;border:1px solid var(--border);border-radius:18px;background:var(--surface-2);padding:10px;text-align:left;color:var(--text);cursor:pointer; }
+.today-music-button .today-music-icon { flex:none;width:34px;height:34px; }
+.today-music-button>span:nth-child(2) { flex:1;display:flex;flex-direction:column;gap:2px; }
+.today-music-button b { font-size:12px; }.today-music-button small { color:var(--text-2);font-size:10px; }
+.today-music-button>svg { color:var(--text-3); }
+.forge-action-sheet { --drawer-content-height:min(88dvh,820px); width:100%; max-width:760px; margin:0 auto; border-radius:28px 28px 0 0; background:var(--surface); color:var(--text); }
+.forge-sheet-heading { padding:24px 24px 14px!important; text-align:left!important; }
+.forge-sheet-heading [data-slot="drawer-title"] { font-size:21px; font-weight:700; }
+.forge-sheet-heading p { color:var(--text-2); font-size:13px; }
+.forge-sheet-icon { width:42px;height:42px; }
+.forge-sheet-icon>span { font-weight:800; }
+.forge-sheet-body { display:flex; min-height:0; flex:1; flex-direction:column; gap:14px; overflow-y:auto; padding:0 24px 28px; }
+.forge-sheet-label { color:var(--text-2);font-size:12px;font-weight:700; }
+.forge-vibe-input { display:flex;gap:8px; }
+.forge-vibe-input input { min-height:48px;border-radius:999px;background:var(--surface-2); }
+.forge-vibe-input button { flex:none; }
+.forge-vibe-chips { display:flex;flex-wrap:wrap;gap:8px; }
+.forge-vibe-chips button { min-height:38px;border:1px solid var(--border);border-radius:999px;background:var(--surface-2);padding:0 13px;color:var(--text-2);font-size:12px;cursor:pointer; }
+.forge-track-list { display:grid;gap:9px; }
+.forge-track { display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:start;padding:12px;border:1px solid var(--border);border-radius:20px;background:var(--surface-2); }
+.forge-track>img,.forge-track-art { width:52px;height:52px;border-radius:13px;object-fit:cover; }
+.forge-track-art { display:grid;place-items:center;background:var(--accent-soft);background-position:center;background-size:cover;color:var(--accent-strong); }
+.forge-track-info { display:flex;min-width:0;flex-direction:column;gap:3px; }
+.forge-track-info>b { overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px; }
+.forge-track-info>span,.forge-track-info>small { color:var(--text-2);font-size:11px; }
+.forge-energy { display:flex;gap:4px;margin:5px 0; }
+.forge-energy i { width:7px;height:7px;border-radius:50%;background:var(--track); }
+.forge-energy i.on { background:var(--accent-strong); }
+.forge-track-links,.forge-track-actions { display:flex;align-items:center;gap:9px; }
+.forge-track-links a { display:inline-flex;align-items:center;gap:3px;color:var(--text-2);font-size:10px;text-decoration:none; }
+.forge-track-actions { flex-direction:column; }
+.forge-track-actions button { width:34px;height:34px;display:grid;place-items:center;border:0;border-radius:50%;background:var(--surface);color:var(--text-2);cursor:pointer; }
+.forge-meal-estimate { display:grid;gap:13px; }
+.forge-estimate-label { width:max-content;border-radius:999px;background:var(--accent-soft);padding:7px 11px;color:var(--accent-strong);font-size:11px;font-weight:700; }
+.forge-meal-estimate>label,.forge-meal-fields label { display:grid;gap:6px;color:var(--text-2);font-size:11px;font-weight:700; }
+.forge-meal-estimate input { min-height:42px;border-radius:13px;background:var(--surface-2);color:var(--text); }
+.forge-meal-fields { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px; }
+.fuel-actions { display:flex;flex-wrap:wrap;gap:8px; }
+.fuel-actions .fuel-snap { flex:1 1 100%; }
+.fuel-actions .fuel-snap-secondary { min-height:42px;border-radius:999px; }
+@media(max-width:760px) { .forge-sheet-body { padding:0 18px 24px; }.forge-sheet-heading { padding:22px 18px 12px!important; } }
+@media(min-width:761px) and (max-width:1180px) { .today-music-button { width:176px;flex:none;padding:7px; }.today-music-button .today-music-icon { width:30px;height:30px; }.today-music-button small { display:none; } }
+
 
