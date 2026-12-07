@@ -1,27 +1,36 @@
-# Forge Health · Class Edition
+# Forge Health
 
-Open `index.html` in a browser or serve this folder as a static site. Choose **Load sample data** for a classroom demonstration with fictional measurements. To start fresh, choose **Clear saved data**.
+Forge is a training, recovery, and nutrition dashboard for students and busy people. The UI is built with Next.js and keeps guest data in the current browser; sign-in syncs data to the connected account.
 
-## Units
+## Run locally
 
-The Metrics page has a standalone Units panel (weight: lb/kg, distance: km/mi) that applies everywhere a weight or distance appears — the weight goal, workout log, PRs, progress check-ins, and cardio distance and pace. A change takes effect immediately and is saved on its own, independent of the weight goal form. Values are always stored canonically in kg and km regardless of which unit is currently displayed.
+```bash
+npm install
+npm run dev
+```
 
-## Import files
+Open [http://localhost:3000](http://localhost:3000). Choose **Try without an account** to explore as a guest. OAuth sign-in needs the Supabase settings for this project in `.env.local`.
 
-Extract the provider’s archive and select a source before choosing the files.
+Use `npm run lint`, `npm run test`, and `npm run build` to check the app. The Playwright screenshot review can be captured with `node e2e/capture-screenshots.mjs` while the app is running on port 3002, or set `SCREENSHOT_BASE_URL` to another local URL.
 
-| Source | Files | Examples of supported metrics |
-| --- | --- | --- |
-| Apple Health | `export.xml` | Body weight, step samples, heart rate, HRV, active energy, sleep samples, workout duration and distance |
-| WHOOP | `physiological_cycles.csv`, `sleeps.csv`, `workouts.csv` | Recovery, daily strain, resting heart rate, HRV, sleep duration, workout duration |
-| Strava | English-language `activities.csv` | Workout duration and distance |
+## Screen review
 
-The import size limit is 100 MB per file. Measurements are combined into one daily total per source and kind rather than keeping every raw sample. Steps and overnight sleep each resolve to a single total per day: steps use whichever device recorded more that day instead of adding every device together (so an iPhone and a Watch logging the same walk don't double it), and sleep segments — including overlapping ones from different devices — are merged into one night instead of double-counted. Other metrics average (heart rate, HRV, recovery, strain, resting heart rate, weight) or sum (distance, workout duration, active energy) same-day samples. WHOOP naps are excluded from sleep totals. The page shows the latest daily total for each metric and up to 100 recent days in the history table. Reimporting the same file does not add duplicate totals. Strava files with a single Distance column are read as kilometers.
+Captures are in [`docs/screens/`](docs/screens/). Today includes desktop, tablet, and mobile views in light and dark themes; the other screens include desktop and mobile views in both themes.
 
-The app processes files locally. Metrics and progress photos are stored in this browser's IndexedDB, which isn't limited by localStorage's much smaller quota; photos are downscaled before saving. Goals and preferences are saved in localStorage. On a shared device, use sample data or clear your saved data before leaving. Exercise links open YouTube search results for the selected movement.
+- [Today · desktop · light](docs/screens/today-1440-light.png) · [tablet](docs/screens/today-1024-light.png) · [mobile](docs/screens/today-390-light.png)
+- [Train · mobile](docs/screens/train-plan-390-light.png) · [Fuel · mobile](docs/screens/fuel-390-light.png)
+- [Progress · mobile](docs/screens/progress-390-light.png) · [You · mobile](docs/screens/you-390-light.png)
+- [Ask Forge · mobile](docs/screens/ask-forge-390-light.png) · [Login · mobile](docs/screens/login-390-light.png)
+- [Metric detail · mobile](docs/screens/metric-recovery-390-light.png) · [Settings · mobile](docs/screens/settings-390-light.png)
 
-## Training and logs
+## Five-minute demo
 
-Use the top navigation to switch between Dashboard, Training, Meals, Cardio, PRs, Water, Metrics, and Progress. Training has the Original Forge 21-week progression, Balanced, Strength focus, and Cardio focus templates, plus a fully custom option, for plans of 2, 4, 6, 8, 10, 12, 16, or 21 weeks (new plans default to 8 weeks on the Balanced template). Each plan repeats its editable weekly schedule from the selected start date. Use **Customize this week only** to make an exception for any week. Workout logs record completed sets, reps, or minutes separately.
+1. **Start in Today.** Point out the readiness gauge and the connected-data status. With no health source, Forge shows an empty state instead of filling the screen with sample measurements.
+2. **Log something.** Open **+**, add water, and open the workout logger. This shows the same quick action from the dashboard and the Train screen.
+3. **Visit Train and Fuel.** Review Plan, Log, and History; then add a meal manually and check the macro and water cards. Meal photo estimates are marked unavailable when the AI service cannot answer.
+4. **Show progress and body.** Open Progress for trends and consistency, then You for the recovery map, check-ins, imports, units, and data controls.
+5. **Ask Forge.** Open the center orb and try a prompt. If the AI key or service is unavailable, Forge shows its AI-unavailable state while keeping manual logging and the rest of the app usable.
 
-Meals, cardio, PRs, water, and progress entries are saved in this browser. Progress photos accept JPEG, PNG, and WebP up to 1 MB and are downscaled to about 800px before being saved. Clear saved data on the Metrics page to reset the dashboard, plan, trackers, and photos.
+## Data and integrations
+
+The app can import supported health exports and keeps manual logs available without AI. Guest data stays in the current browser. The demo-data endpoint is optional; if it is unavailable, the Settings page explains that existing data was left unchanged.
