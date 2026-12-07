@@ -9,6 +9,7 @@ import { useForge } from "@/lib/store/context"
 
 const definitions: Record<string, { name: string; unit: string; metric: string }> = {
   recovery: { name: "Recovery", unit: "%", metric: "recovery" },
+  hrv: { name: "HRV", unit: "ms", metric: "sleep" },
   sleep: { name: "Sleep", unit: "h", metric: "sleep" },
   load: { name: "Training load", unit: "%", metric: "load" },
   weight: { name: "Weight", unit: "kg", metric: "weight" },
