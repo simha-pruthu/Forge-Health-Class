@@ -16,18 +16,17 @@ import type { PlanRequest } from "@/lib/ai/plan-schema"
 import { createClient } from "@/lib/supabase/client"
 import { useForge } from "@/lib/store/context"
 
-export function RebuildWithAi() {
+export function RebuildWithAi({ autoOpen = false }: { autoOpen?: boolean }) {
   const { user } = useForge()
   const [open, setOpen] = React.useState(false)
   const [request, setRequest] = React.useState<Omit<PlanRequest, "adjustment"> | null>(null)
+  const didAutoOpen = React.useRef(false)
 
-  if (!user) return null
-
-  const loadRequest = async () => {
+  const loadRequest = React.useCallback(async () => {
     const supabase = createClient()
     const [profile, connections] = await Promise.all([
-      getOnboardingProfile(supabase, user.id),
-      listConnections(supabase, user.id),
+      getOnboardingProfile(supabase, user!.id),
+      listConnections(supabase, user!.id),
     ])
     setRequest({
       goal: profile.answers.goal,
@@ -38,7 +37,26 @@ export function RebuildWithAi() {
       injuries: profile.answers.injuries || undefined,
       connectedSources: connections.filter((c) => c.status === "connected").map((c) => c.provider),
     })
-  }
+  }, [user])
+
+  React.useEffect(() => {
+    if (!autoOpen || !user || didAutoOpen.current) return
+    didAutoOpen.current = true
+    setOpen(true)
+    void loadRequest()
+  }, [autoOpen, user, loadRequest])
+
+  React.useEffect(() => {
+    const openBuilder = () => {
+      if (!user) return
+      setOpen(true)
+      void loadRequest()
+    }
+    window.addEventListener("forge:open-plan-builder", openBuilder)
+    return () => window.removeEventListener("forge:open-plan-builder", openBuilder)
+  }, [user, loadRequest])
+
+  if (!user) return null
 
   return (
     <>

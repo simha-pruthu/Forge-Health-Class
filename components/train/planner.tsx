@@ -27,6 +27,7 @@ import { today } from "@/lib/today"
 
 import { RebuildWithAi } from "./rebuild-with-ai"
 import { SessionForm } from "./session-form"
+import { useForgeActions } from "@/lib/forge-actions/context"
 
 const weekOptions = [2, 4, 6, 8, 10, 12, 16, 21]
 const dateFormat: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", year: "numeric" }
@@ -34,8 +35,10 @@ const dayFormat: Intl.DateTimeFormatOptions = { weekday: "long", month: "short",
 
 export function Planner({
   onLogExercise,
+  autoOpenAi = false,
 }: {
   onLogExercise: (session: Session) => void
+  autoOpenAi?: boolean
 }) {
   const { plan, createOrUpdatePlan, toggleCustomizeWeek, updatePlanSessions } = useForge()
   const [weeks, setWeeks] = React.useState(String(plan?.weeks ?? 8))
@@ -54,7 +57,7 @@ export function Planner({
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold">Workout planner</h2>
-          <RebuildWithAi />
+          <RebuildWithAi autoOpen={autoOpenAi} />
         </div>
         <p className="text-sm text-muted-foreground">
           Choose a template and start date. Customize the repeating schedule or edit one week
@@ -151,6 +154,7 @@ function WeeklySchedule({
   const sessions = effectiveSessions(plan, selectedWeek)
   const { start: weekStart } = weekDateRange(plan, selectedWeek)
   const phase = plan.phases[selectedWeek]
+  const { openAction } = useForgeActions()
 
   return (
     <Card>
@@ -204,6 +208,7 @@ function WeeklySchedule({
                       {session.mode} · {session.dose}
                     </p>
                     <div className="mt-2 flex flex-wrap gap-2">
+                      <button type="button" className="text-xs font-medium text-primary underline-offset-2 hover:underline" onClick={() => openAction("music", `${session.exercise} workout music`)}>Workout music</button>
                       <a
                         href={youtubeFormLink(session.exercise)}
                         target="_blank"

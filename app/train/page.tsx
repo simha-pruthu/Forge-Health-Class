@@ -14,9 +14,11 @@ import { HeroPanel, MiniBars } from "@/components/viz"
 import { useForge } from "@/lib/store/context"
 import type { Session } from "@/lib/store/types"
 import { TRAIN_PREFILL_KEY } from "@/lib/train-handoff"
+import { SuggestedChips } from "@/components/suggestions/suggested-chips"
 
 export default function TrainPage() {
   const [tab, setTab] = React.useState("plan")
+  const [buildOnOpen, setBuildOnOpen] = React.useState(false)
   const [prefill, setPrefill] = React.useState<WorkoutPrefill | null>(null)
 
   React.useEffect(() => {
@@ -26,6 +28,7 @@ export default function TrainPage() {
       setTab(query.get("kind") === "cardio" ? "cardio" : "log")
       return
     }
+    if (query.get("build") === "1") setBuildOnOpen(true)
     // Picks up a hand-off from Profile's "What should I train?" -> Start button.
     const raw = sessionStorage.getItem(TRAIN_PREFILL_KEY)
     if (!raw) return
@@ -50,6 +53,7 @@ export default function TrainPage() {
     <div className="train-page flex flex-col gap-5">
       <ForgeGate>
         <TrainOverview />
+        <SuggestedChips surface="train" count={3}/>
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="train-tabs">
             <TabsTrigger value="plan">Plan</TabsTrigger>
@@ -59,7 +63,7 @@ export default function TrainPage() {
             <TabsTrigger value="library">Library</TabsTrigger>
           </TabsList>
           <TabsContent value="plan" className="mt-4">
-            <Planner onLogExercise={onLogExercise} />
+            <Planner onLogExercise={onLogExercise} autoOpenAi={buildOnOpen} />
           </TabsContent>
           <TabsContent value="log" className="mt-4">
             <WorkoutLogger prefill={prefill} />
