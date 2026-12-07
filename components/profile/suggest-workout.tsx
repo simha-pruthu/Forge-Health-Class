@@ -1,0 +1,99 @@
+"use client"
+
+import * as React from "react"
+import { useRouter } from "next/navigation"
+import { toast } from "sonner"
+
+import { Button } from "@/components/ui/button"
+import type { SuggestWorkoutResult } from "@/lib/ai/suggest-workout-schema"
+import type { MuscleRecovery } from "@/lib/recovery"
+import { useForge } from "@/lib/store/context"
+import { today } from "@/lib/today"
+import { TRAIN_PREFILL_KEY } from "@/lib/train-handoff"
+
+export function SuggestWorkout({ recovery }: { recovery: MuscleRecovery[] }) {
+  const { user, addWorkout } = useForge()
+  const router = useRouter()
+  const [result, setResult] = React.useState<SuggestWorkoutResult | null>(null)
+  const [loading, setLoading] = React.useState(false)
+  const [added, setAdded] = React.useState(false)
+
+  if (!user) return null
+
+  const suggest = async () => {
+    setLoading(true)
+    setResult(null)
+    setAdded(false)
+    try {
+      const res = await fetch("/api/ai/suggest-workout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ recovery }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || "Could not build a suggestion.")
+      setResult(data as SuggestWorkoutResult)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not build a suggestion.")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const start = () => {
+    if (!result?.exercises.length) return
+    const first = result.exercises[0]
+    sessionStorage.setItem(
+      TRAIN_PREFILL_KEY,
+      JSON.stringify({ exercise: first.exercise, sets: String(first.sets), reps: String(first.reps) })
+    )
+    router.push("/train")
+  }
+
+  const addToToday = () => {
+    if (!result) return
+    for (const ex of result.exercises) {
+      addWorkout({ date: today(), exercise: ex.exercise, sets: ex.sets, reps: ex.reps })
+    }
+    setAdded(true)
+    toast.success("Added to today.")
+  }
+
+  return (
+    <div className="rounded-xl border border-border bg-card p-4">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">What should I train?</h3>
+        <Button size="sm" variant="outline" onClick={() => void suggest()} disabled={loading}>
+          {loading ? "Thinking..." : result ? "Regenerate" : "Suggest a workout"}
+        </Button>
+      </div>
+
+      {result && (
+        <div className="mt-3 flex flex-col gap-3">
+          <p className="text-sm text-muted-foreground">{result.summary}</p>
+          <div className="flex flex-col gap-2">
+            {result.exercises.map((ex, i) => (
+              <div key={i} className="rounded-lg bg-muted/50 p-2">
+                <p data-testid="suggested-exercise" className="text-sm font-medium">
+                  {ex.exercise}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {ex.sets} x {ex.reps} · {ex.restSeconds}s rest
+                </p>
+                <p className="text-xs text-muted-foreground">{ex.why}</p>
+              </div>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" onClick={start}>
+              Start
+            </Button>
+            <Button size="sm" onClick={addToToday} disabled={added}>
+              {added ? "Added" : "Add to today"}
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

@@ -76,9 +76,10 @@ export function WorkoutLogger({ prefill }: { prefill: WorkoutPrefill | null }) {
         <Field label="Date">
           <Input type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} required />
         </Field>
-        <Field label="Exercise">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="workout-exercise">Exercise</Label>
           <Select value={exercise} onValueChange={(v) => v && setExercise(v)}>
-            <SelectTrigger className="w-full">
+            <SelectTrigger id="workout-exercise" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -89,11 +90,11 @@ export function WorkoutLogger({ prefill }: { prefill: WorkoutPrefill | null }) {
               ))}
             </SelectContent>
           </Select>
-        </Field>
-        <Field label="Sets">
+        </div>
+        <Field label="Sets" id="workout-sets">
           <Input type="number" min={1} step={1} value={sets} onChange={(e) => setSets(e.target.value)} />
         </Field>
-        <Field label="Reps per set">
+        <Field label="Reps per set" id="workout-reps">
           <Input type="number" min={1} step={1} value={reps} onChange={(e) => setReps(e.target.value)} />
         </Field>
         <Field label={`Load (${weightUnit})`}>
@@ -138,11 +139,20 @@ export function WorkoutLogger({ prefill }: { prefill: WorkoutPrefill | null }) {
   )
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({
+  label,
+  id,
+  children,
+}: {
+  label: string
+  /** Pairs the label with its input via htmlFor/id -- only safe for a plain <Input> child. */
+  id?: string
+  children: React.ReactElement
+}) {
   return (
     <div className="flex flex-col gap-1.5">
-      <Label>{label}</Label>
-      {children}
+      <Label htmlFor={id}>{label}</Label>
+      {id ? React.cloneElement(children, { id } as React.HTMLAttributes<HTMLElement>) : children}
     </div>
   )
 }

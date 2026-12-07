@@ -7,6 +7,7 @@ import { toast } from "sonner"
 
 import { ForgeGate } from "@/components/forge-gate"
 import { ImportFiles } from "@/components/profile/import-files"
+import { MuscleRecoveryMap } from "@/components/profile/muscle-recovery-map"
 import { UnitsAndGoal } from "@/components/profile/units-and-goal"
 import { Button } from "@/components/ui/button"
 import { disconnectProvider, listConnections, type Connection } from "@/lib/onboarding/connections"
@@ -75,6 +76,10 @@ function ProfileContent() {
       </Section>
 
       {user && <ConnectedApps userId={user.id} />}
+
+      <Section title="Muscle Recovery Map">
+        <MuscleRecoveryMap />
+      </Section>
 
       <Section title="Units and goal">
         <UnitsAndGoal />

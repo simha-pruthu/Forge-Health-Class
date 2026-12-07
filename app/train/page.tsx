@@ -10,10 +10,26 @@ import { Planner } from "@/components/train/planner"
 import { PrLogger } from "@/components/train/pr-logger"
 import { WorkoutLogger, type WorkoutPrefill } from "@/components/train/workout-logger"
 import type { Session } from "@/lib/store/types"
+import { TRAIN_PREFILL_KEY } from "@/lib/train-handoff"
 
 export default function TrainPage() {
   const [tab, setTab] = React.useState("plan")
   const [prefill, setPrefill] = React.useState<WorkoutPrefill | null>(null)
+
+  React.useEffect(() => {
+    // Picks up a hand-off from Profile's "What should I train?" -> Start button.
+    const raw = sessionStorage.getItem(TRAIN_PREFILL_KEY)
+    if (!raw) return
+    sessionStorage.removeItem(TRAIN_PREFILL_KEY)
+    try {
+      const parsed = JSON.parse(raw) as WorkoutPrefill
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setPrefill(parsed)
+      setTab("log")
+    } catch {
+      // ignore a malformed handoff
+    }
+  }, [])
 
   const onLogExercise = (session: Session) => {
     const sets = /^(\d+)\s*×\s*(\d+)$/.exec(session.dose)

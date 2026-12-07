@@ -12,6 +12,7 @@ export function Messages({ messages, pending }: { messages: ChatMessage[]; pendi
       {messages.map((m) => (
         <div key={m.id} className={m.role === "user" ? "ml-8 text-right" : ""}>
           <div
+            data-testid={`chat-message-${m.role}`}
             className={
               m.role === "user"
                 ? "inline-block rounded-2xl rounded-tr-sm bg-primary px-3 py-2 text-left text-sm text-primary-foreground"

@@ -101,7 +101,7 @@ export function StepConnect({ onNext }: { onNext: () => void }) {
           const connection = statusFor(provider)
           const isConnected = connection?.status === "connected"
           return (
-            <div key={provider} className="rounded-xl border border-border bg-card p-4">
+            <div key={provider} data-testid={`connection-card-${provider}`} className="rounded-xl border border-border bg-card p-4">
               <div className="flex items-center gap-3">
                 <Icon className="size-5 text-muted-foreground" />
                 <div className="flex-1">
@@ -124,6 +124,7 @@ export function StepConnect({ onNext }: { onNext: () => void }) {
                 ) : (
                   <Button
                     size="sm"
+                    data-testid={`connect-${provider}`}
                     disabled={connecting === provider}
                     onClick={() => setConsentFor(provider)}
                   >
