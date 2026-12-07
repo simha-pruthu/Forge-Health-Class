@@ -1,16 +1,16 @@
 "use client"
 
-const prompts = ["Why is my recovery down?", "Am I training enough legs?", "Plan tomorrow"]
+const prompts = ["Why is my recovery down?", "Plan tomorrow", "Am I eating enough protein?", "What should I train today?"]
 
 export function PromptChips({ onPick }: { onPick: (prompt: string) => void }) {
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="ask-prompt-grid">
       {prompts.map((p) => (
         <button
           key={p}
           type="button"
           onClick={() => onPick(p)}
-          className="rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
+          className="ask-prompt-chip"
         >
           {p}
         </button>

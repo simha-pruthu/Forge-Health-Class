@@ -12,12 +12,15 @@ import { createClient } from "@/lib/supabase/client"
 import { Messages } from "./messages"
 import { PromptChips } from "./prompt-chips"
 import type { ChatMessage } from "./types"
+import { AIUnavailable } from "@/components/forged"
+import { AIOrb } from "@/components/viz"
 
 export function ChatPanel({ userId }: { userId: string }) {
   const [messages, setMessages] = React.useState<ChatMessage[]>([])
   const [loaded, setLoaded] = React.useState(false)
   const [input, setInput] = React.useState("")
   const [sending, setSending] = React.useState(false)
+  const [aiUnavailable, setAiUnavailable] = React.useState(false)
   const scrollRef = React.useRef<HTMLDivElement>(null)
 
   const loadHistory = React.useCallback(async () => {
@@ -56,6 +59,7 @@ export function ChatPanel({ userId }: { userId: string }) {
     if (!trimmed || sending) return
     setInput("")
     setSending(true)
+    setAiUnavailable(false)
 
     const history = messages.map((m) => ({ role: m.role, content: m.content }))
     const userMessage: ChatMessage = { id: newId(), role: "user", content: trimmed }
@@ -101,8 +105,8 @@ export function ChatPanel({ userId }: { userId: string }) {
           }
         }
       }
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Ask Forge is unavailable right now.")
+    } catch {
+      setAiUnavailable(true)
       setMessages((prev) => prev.filter((m) => m.id !== assistantId))
     } finally {
       setSending(false)
@@ -119,12 +123,11 @@ export function ChatPanel({ userId }: { userId: string }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-1">
+        {aiUnavailable && <AIUnavailable fallbackTitle="AI isn’t connected yet">Your chat is ready when the AI service is available. You can still review your training and health data in Forge.</AIUnavailable>}
         {loaded && !messages.length ? (
-          <div className="flex flex-col gap-3 py-4">
-            <p className="text-sm text-muted-foreground">
-              Ask about your training, recovery, sleep, or nutrition. I&apos;ll look at your own
-              data before answering.
-            </p>
+          <div className="ask-empty-state">
+            <AIOrb size={82}/><h2>Good to see you.</h2>
+            <p>Ask about your training, recovery, sleep, or nutrition. I’ll use your data to help.</p>
             <PromptChips onPick={(p) => void send(p)} />
           </div>
         ) : (
@@ -133,7 +136,7 @@ export function ChatPanel({ userId }: { userId: string }) {
       </div>
 
       <form
-        className="flex items-end gap-2 border-t border-border pt-3"
+        className={`ask-composer flex items-end gap-2 border-t border-border pt-3 ${sending ? "is-sending" : ""}`}
         onSubmit={(e) => {
           e.preventDefault()
           void send(input)
