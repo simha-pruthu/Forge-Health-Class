@@ -10,6 +10,7 @@ import { useTodayNumbers, SegmentGauge, SegmentBar, MiniBars, DotMeter, WaveSpar
 import { useAskForge } from "@/lib/ask-forge/context"
 import { kgToLb } from "@/lib/parsers/units"
 import { today } from "@/lib/today"
+import { effectiveSessions } from "@/lib/plan"
 import { Button } from "@/components/ui/button"
 import { SuggestedChips } from "@/components/suggestions/suggested-chips"
 import { useForgeActions } from "@/lib/forge-actions/context"
@@ -44,8 +45,14 @@ function TodayContent() {
   const waterL = water / 1000, waterGoal = profile.waterGoalMl / 1000
   const selected = new Date(`${selectedDate}T12:00:00`)
   const date = selected.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })
-  const sessions = plan?.sessions ?? []
-  const session = sessions.find(s => s.day.toLowerCase() === selected.toLocaleDateString("en-US", { weekday: "long" }).toLowerCase())
+  const planDayOffset = plan ? Math.floor((new Date(`${selectedDate}T12:00:00`).getTime() - new Date(`${plan.start}T12:00:00`).getTime()) / 86_400_000) : -1
+  const planWeek = Math.floor(planDayOffset / 7) + 1
+  const planDay = ((planDayOffset % 7) + 7) % 7 + 1
+  const sessions = plan && planWeek >= 1 && planWeek <= plan.weeks ? effectiveSessions(plan, planWeek) : []
+  const weekday = selected.toLocaleDateString("en-US", { weekday: "long" }).toLowerCase()
+  const session = planDayOffset >= 0 && planDayOffset < (plan?.weeks ?? 0) * 7
+    ? sessions.find(s => s.day.toLowerCase() === `day ${planDay}` || s.day.toLowerCase() === weekday)
+    : undefined
   const weekLogs = logs.workouts.filter(w => w.date >= monday() && w.date <= today())
   const minutes = weekLogs.reduce((s,w) => s + (w.minutes ?? 35), 0)
   const stepsBars = lastSeven(metrics, "sleep")
