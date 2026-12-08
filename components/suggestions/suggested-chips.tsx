@@ -35,7 +35,23 @@ function normalizeSuggestion(value: unknown, index: number): ForgeSuggestion | n
   }
 }
 
-export function SuggestedChips({ surface, count = 3, layout = "row", compact = false, quiet = false, onUnavailable }: {
+/** Case/whitespace-insensitive label key, so the model returning two differently-worded
+ *  suggestions that both say e.g. "Build me a plan" collapses to one chip. */
+function labelKey(label: string): string {
+  return label.trim().toLowerCase()
+}
+
+function dedupeByLabel(items: ForgeSuggestion[]): ForgeSuggestion[] {
+  const seen = new Set<string>()
+  return items.filter((item) => {
+    const key = labelKey(item.label)
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
+export function SuggestedChips({ surface, count = 3, layout = "row", compact = false, quiet = false, onUnavailable, leading }: {
   surface: string
   count?: number
   layout?: "row" | "grid" | "horizontal"
@@ -44,6 +60,10 @@ export function SuggestedChips({ surface, count = 3, layout = "row", compact = f
    *  consolidated notice instead (never stack more than one AI-unavailable card per screen). */
   quiet?: boolean
   onUnavailable?: (unavailable: boolean) => void
+  /** A non-AI chip (e.g. "Swap to a lighter session") rendered first in the same wrapping
+   *  row, styled the same and counted against `count` so the row never shows more than
+   *  `count` chips total. */
+  leading?: React.ReactNode
 }) {
   const router = useRouter()
   const { openWithPrompt } = useAskForge()
@@ -68,7 +88,9 @@ export function SuggestedChips({ surface, count = 3, layout = "row", compact = f
       if (!Array.isArray(raw)) throw new Error("Suggestions are unavailable.")
       const parsed = raw.map(normalizeSuggestion).filter((item): item is ForgeSuggestion => item !== null)
       if (!parsed.length) throw new Error("Suggestions are unavailable.")
-      setSuggestions((current) => more ? [...current, ...parsed.filter((item) => !current.some((old) => old.id === item.id))] : parsed)
+      setSuggestions((current) =>
+        dedupeByLabel(more ? [...current, ...parsed.filter((item) => !current.some((old) => old.id === item.id))] : parsed)
+      )
       setUnavailable(false)
       onUnavailable?.(false)
     } catch {
@@ -96,16 +118,18 @@ export function SuggestedChips({ surface, count = 3, layout = "row", compact = f
     else openAction(suggestion.action as ForgeSheetAction, suggestion.prompt)
   }
 
-  if (loading && !suggestions.length) return <div className={`suggestion-list ${layout}`} aria-label="Loading suggestions"><span className="suggestion-loading"><Sparkles size={14}/>Finding ideas…</span></div>
+  if (loading && !suggestions.length) return <div className={`suggestion-list ${layout}`} aria-label="Loading suggestions">{leading}<span className="suggestion-loading"><Sparkles size={14}/>Finding ideas…</span></div>
   if (unavailable && !suggestions.length) {
-    if (quiet) return null
+    if (quiet) return leading ? <div className={`suggestion-list ${layout}`}>{leading}</div> : null
     return <AIUnavailable compact={compact} fallbackTitle="AI suggestions are unavailable"><p>You can still open Ask Forge, build a plan, log a workout, or add a meal manually.</p></AIUnavailable>
   }
 
-  const visible = suggestions.slice(0, expanded ? 6 : count)
+  const budget = Math.max(0, count - (leading ? 1 : 0))
+  const visible = suggestions.slice(0, expanded ? Math.max(6 - (leading ? 1 : 0), 0) : budget)
   return <div className={`suggestion-wrap ${layout}`}>
     {unavailable && !quiet && <AIUnavailable compact={compact} fallbackTitle="More AI ideas are unavailable"><p>Use one of the ideas already loaded, or open Ask Forge and ask directly.</p></AIUnavailable>}
     <div className={`suggestion-list ${layout}`}>
+      {leading}
       {visible.map((suggestion) => <button type="button" className="suggestion-chip" key={suggestion.id} onClick={() => run(suggestion)}>{suggestion.label}<ArrowRight size={13}/></button>)}
     </div>
     {layout === "grid" && <button type="button" className="suggestion-more" onClick={() => {
