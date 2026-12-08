@@ -35,10 +35,11 @@ function normalizeSuggestion(value: unknown, index: number): ForgeSuggestion | n
   }
 }
 
-export function SuggestedChips({ surface, count = 3, layout = "row" }: {
+export function SuggestedChips({ surface, count = 3, layout = "row", compact = false }: {
   surface: string
   count?: number
   layout?: "row" | "grid" | "horizontal"
+  compact?: boolean
 }) {
   const router = useRouter()
   const { openWithPrompt } = useAskForge()
@@ -85,11 +86,11 @@ export function SuggestedChips({ surface, count = 3, layout = "row" }: {
   }
 
   if (loading && !suggestions.length) return <div className={`suggestion-list ${layout}`} aria-label="Loading suggestions"><span className="suggestion-loading"><Sparkles size={14}/>Finding ideas…</span></div>
-  if (unavailable && !suggestions.length) return <AIUnavailable fallbackTitle="AI suggestions are unavailable"><p>You can still open Ask Forge, build a plan, log a workout, or add a meal manually.</p></AIUnavailable>
+  if (unavailable && !suggestions.length) return <AIUnavailable compact={compact} fallbackTitle="AI suggestions are unavailable"><p>You can still open Ask Forge, build a plan, log a workout, or add a meal manually.</p></AIUnavailable>
 
   const visible = suggestions.slice(0, expanded ? 6 : count)
   return <div className={`suggestion-wrap ${layout}`}>
-    {unavailable && <AIUnavailable fallbackTitle="More AI ideas are unavailable"><p>Use one of the ideas already loaded, or open Ask Forge and ask directly.</p></AIUnavailable>}
+    {unavailable && <AIUnavailable compact={compact} fallbackTitle="More AI ideas are unavailable"><p>Use one of the ideas already loaded, or open Ask Forge and ask directly.</p></AIUnavailable>}
     <div className={`suggestion-list ${layout}`}>
       {visible.map((suggestion) => <button type="button" className="suggestion-chip" key={suggestion.id} onClick={() => run(suggestion)}>{suggestion.label}<ArrowRight size={13}/></button>)}
     </div>

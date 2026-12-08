@@ -59,11 +59,11 @@ function TodayContent() {
     
     <div className="today-grid">
       <HeroPanel className="today-hero"><div className="today-cardhead"><div><span className="today-eyebrow">Your readiness</span><h2>Recovery</h2></div><span className="today-status" style={{ color: recovery == null ? "var(--text-3)" : recovery >= 67 ? "var(--good)" : recovery >= 34 ? "var(--warn)" : "var(--bad)" }}>{recovery == null ? "No data" : recovery >= 67 ? "Ready to push" : recovery >= 34 ? "Take it steady" : "Recover"}</span></div>
-        <Link href="/metric/recovery" className="today-gauge-link" aria-label="View recovery details"><SegmentGauge value={recovery} size={360}/></Link><div className="today-score-label">{recovery == null ? "Connect a recovery source" : "A strong day to make progress"}</div>
+        <Link href="/metric/recovery" className="today-gauge-link" aria-label="View recovery details"><SegmentGauge value={recovery} size={270}/></Link><div className="today-score-label">{recovery == null ? "Connect a recovery source" : "A strong day to make progress"}</div>
         <div className="today-subscores"><Link href="/metric/sleep"><SubScore label="Sleep" value={sleepValue} color="var(--sleep)"/></Link><Link href="/metric/load"><SubScore label="Load" value={load == null ? "—" : `${load}`} color="var(--accent)"/></Link><Link href="/metric/hrv"><SubScore label="HRV" value={metric("hrv") == null ? "—" : `${metric("hrv")} ms`} color="var(--water)"/></Link></div>
         {!aiUnavailable && recovery != null && <InsightRow><>{recovery}% recovered{sleep != null ? ` and ${sleep.toFixed(1)} h sleep` : ""} — ready for your next session.</></InsightRow>}
-        {aiUnavailable && <AIUnavailable fallbackTitle="Use your readiness data"><p>Daily outlook isn’t available right now. Your recovery values and training plan are still here.</p></AIUnavailable>}
-        <SuggestedChips surface="today" count={3} layout="horizontal"/>
+        {aiUnavailable && <AIUnavailable compact fallbackTitle="Use your readiness data"><p>Daily outlook isn’t available right now. Your recovery values and training plan are still here.</p></AIUnavailable>}
+        <SuggestedChips surface="today" count={3} layout="horizontal" compact/>
         {recovery == null && <div className="today-ai-unavailable"><Sparkles size={16}/><span>Connect an app to see recovery. <Link href="/profile">Connect an app →</Link></span></div>}
       </HeroPanel>
       <HeroPanel className="today-session"><div className="today-cardhead"><div><span className="today-eyebrow">Your training</span><h2>Today’s session</h2></div><Link href="/train" className="today-more">Plan <ArrowRight size={15}/></Link></div>

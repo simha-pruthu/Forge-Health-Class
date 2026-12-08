@@ -91,8 +91,8 @@ export function EmptyState({ icon: Icon = Activity, title, description, action, 
   return <div className="flex flex-col items-center rounded-[20px] border border-dashed border-border px-6 py-10 text-center"><span className="grid size-14 place-items-center rounded-full bg-accent text-primary"><Icon className="size-6" /></span><h3 className="mt-4 text-lg font-semibold">{title}</h3><p className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">{description}</p><Button className="mt-5" onClick={onAction}>{action}<ArrowRight className="size-4" /></Button></div>
 }
 
-export function AIUnavailable({ fallbackTitle = "Keep going with your data", children }: { fallbackTitle?: string; children: React.ReactNode }) {
-  return <div className="rounded-[20px] border border-border bg-surface p-5"><div className="flex items-center gap-2 text-muted-foreground"><Sparkles className="size-4" /><span className="text-sm font-medium">AI isn&apos;t connected yet</span></div><p className="mt-3 font-medium">{fallbackTitle}</p><div className="mt-2 text-sm leading-6 text-muted-foreground">{children}</div></div>
+export function AIUnavailable({ fallbackTitle = "Keep going with your data", children, compact = false }: { fallbackTitle?: string; children: React.ReactNode; compact?: boolean }) {
+  return <div className={`ai-unavailable rounded-[20px] border border-border bg-surface p-5${compact ? " ai-unavailable-compact" : ""}`}><div className="flex items-center gap-2 text-muted-foreground"><Sparkles className="size-4" /><span className="text-sm font-medium">AI isn&apos;t connected yet</span></div><p className="mt-3 font-medium">{fallbackTitle}</p><div className="mt-2 text-sm leading-6 text-muted-foreground">{children}</div></div>
 }
 
 export function MetricDetail({ name, metric, value, unit, status, takeaway, points = [55, 68, 61, 72, 64, 80, 74], onAsk, suggestions }: {

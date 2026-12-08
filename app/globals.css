@@ -429,3 +429,25 @@
 @media(min-width:761px) and (max-width:1180px) { .today-music-button { width:176px;flex:none;padding:7px; }.today-music-button .today-music-icon { width:30px;height:30px; }.today-music-button small { display:none; } }
 
 
+@media(min-width:1181px){
+  .today-grid{align-items:start}
+  .today-hero,.today-session,.today-ask{align-self:start}
+  .today-hero,.today-session,.today-ask{padding:19px}
+  .today-hero .viz-gauge{margin-top:0}
+  .today-hero .today-subscores{gap:7px;margin-top:10px}
+  .today-hero .viz-subscore{padding:8px 10px}
+  .today-hero .viz-insight{margin-top:9px;padding:9px 11px}
+  .ai-unavailable-compact{display:grid;grid-template-columns:1fr;gap:2px!important;padding:9px 11px!important;border-radius:15px!important}
+  .ai-unavailable-compact>div:first-child{gap:6px!important}
+  .ai-unavailable-compact>div:first-child svg{width:13px;height:13px}
+  .ai-unavailable-compact>div:first-child span{font-size:10px!important}
+  .ai-unavailable-compact>p{margin:0!important;font-size:12px!important;line-height:1.35}
+  .ai-unavailable-compact>div:last-child{margin:0!important;font-size:10px!important;line-height:1.35!important}
+  .today-hero .ai-unavailable-compact{margin-top:7px}
+  .today-no-session{min-height:0;gap:8px;padding:31px 8px 27px}
+  .today-ask .viz-orb{width:62px!important;height:62px!important;margin:0 0 10px}
+  .today-ask p{margin:4px 0 9px;line-height:1.35}
+  .today-prompt{padding:8px 10px;margin-bottom:5px;font-size:10px}
+  .today-ask-open{margin:6px 0 9px}
+  .today-music-button{padding:8px 10px}
+}
