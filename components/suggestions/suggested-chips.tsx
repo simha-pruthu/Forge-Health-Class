@@ -56,10 +56,12 @@ export function SuggestedChips({ surface, count = 3, layout = "row", compact = f
 
   const load = React.useCallback(async (more = false) => {
     setLoading(true)
+    const controller = new AbortController()
+    const timeout = window.setTimeout(() => controller.abort(), 6000)
     try {
       const query = new URLSearchParams({ surface, count: "6" })
       if (more) query.set("more", "1")
-      const response = await fetch(`/api/ai/suggestions?${query}`)
+      const response = await fetch(`/api/ai/suggestions?${query}`, { signal: controller.signal })
       if (!response.ok) throw new Error("Suggestions are unavailable.")
       const data: unknown = await response.json()
       const raw = Array.isArray(data) ? data : (data as { suggestions?: unknown[] })?.suggestions
@@ -70,9 +72,12 @@ export function SuggestedChips({ surface, count = 3, layout = "row", compact = f
       setUnavailable(false)
       onUnavailable?.(false)
     } catch {
+      // Covers both a thrown "unavailable" error and the 6s abort timeout above -- either
+      // way the row should hide quietly instead of spinning forever.
       setUnavailable(true)
       onUnavailable?.(true)
     } finally {
+      window.clearTimeout(timeout)
       setLoading(false)
     }
   }, [surface, onUnavailable])
