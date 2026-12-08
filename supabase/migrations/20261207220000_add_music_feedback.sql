@@ -1,4 +1,4 @@
--- NOT applied -- a migration file only. Tell the user; they apply it themselves.
+-- Additive migration -- applied 2026-12-07.
 --
 -- Why: Vibe DJ (AI music suggestions) grounds its taste model in what the
 -- person has liked/disliked before. There's nowhere on the existing schema to
