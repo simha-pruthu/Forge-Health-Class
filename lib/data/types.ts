@@ -1,3 +1,4 @@
+import type { DemoLogsBundle } from "@/lib/demo/generate-demo-data"
 import type { DailyMetric, RawMetric } from "@/lib/parsers/types"
 import type {
   CardioLog,
@@ -34,5 +35,9 @@ export interface ForgeRepo {
   deleteEntry(kind: LogKind, id: string): Promise<void>
   getPhotoUrl(id: string): Promise<string | null>
   mergeMetrics(existing: DailyMetric[], raw: RawMetric[]): Promise<{ metrics: DailyMetric[]; added: number }>
+  /** Bulk-inserts every log row in one write per table -- never loop insertX() calls for
+   *  this many rows, each is its own read-modify-write (guest) or network round trip
+   *  (Supabase) and concurrent ones would race or hammer the API. */
+  loadDemoData(bundle: DemoLogsBundle): Promise<void>
   clearAll(currentLogs: Logs): Promise<void>
 }

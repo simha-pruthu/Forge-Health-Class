@@ -2,8 +2,10 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
+import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
+import { AiUnavailableError, postAi } from "@/lib/ai/fetch-ai"
 import type { SuggestWorkoutResult } from "@/lib/ai/suggest-workout-schema"
 import type { MuscleRecovery } from "@/lib/recovery"
 import { useForge } from "@/lib/store/context"
@@ -12,7 +14,7 @@ import { TRAIN_PREFILL_KEY } from "@/lib/train-handoff"
 import { AIUnavailable } from "@/components/forged"
 
 export function SuggestWorkout({ recovery, autoRun = false }: { recovery: MuscleRecovery[]; autoRun?: boolean }) {
-  const { addWorkout } = useForge()
+  const { user, addWorkout } = useForge()
   const router = useRouter()
   const [result, setResult] = React.useState<SuggestWorkoutResult | null>(null)
   const [loading, setLoading] = React.useState(false)
@@ -23,18 +25,13 @@ export function SuggestWorkout({ recovery, autoRun = false }: { recovery: Muscle
     setLoading(true)
     setResult(null)
     setAdded(false)
+    setAiUnavailable(false)
     try {
-      const res = await fetch("/api/ai/suggest-workout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ recovery }),
-      })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error || "Could not build a suggestion.")
-      setResult(data as SuggestWorkoutResult)
-      setAiUnavailable(false)
-    } catch {
-      setAiUnavailable(true)
+      const data = await postAi<SuggestWorkoutResult>("/api/ai/suggest-workout", { recovery })
+      setResult(data)
+    } catch (error) {
+      if (error instanceof AiUnavailableError) setAiUnavailable(true)
+      else toast.error(error instanceof Error ? error.message : "Could not build a suggestion.")
     } finally {
       setLoading(false)
     }
@@ -64,7 +61,10 @@ export function SuggestWorkout({ recovery, autoRun = false }: { recovery: Muscle
       addWorkout({ date: today(), exercise: ex.exercise, sets: ex.sets, reps: ex.reps })
     }
     setAdded(true)
+    toast.success("Added to today.")
   }
+
+  if (!user) return null
 
   return (
     <div className="rounded-xl border border-border bg-card p-4">

@@ -84,6 +84,14 @@ export const chatTools = [
   },
 ]
 
+/** The same tools, reshaped for Chat Completions (`{type, function: {name, ...}}`) instead
+ *  of the Responses API's flat shape -- the gateway behind OPENAI_BASE_URL only speaks
+ *  Chat Completions (confirmed by hand, 2026-12-07). */
+export const chatCompletionsTools = chatTools.map((t) => ({
+  type: "function" as const,
+  function: { name: t.name, description: t.description, parameters: t.parameters },
+}))
+
 export interface ToolCallSummary {
   name: string
   label: string

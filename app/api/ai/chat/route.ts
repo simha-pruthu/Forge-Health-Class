@@ -1,6 +1,8 @@
-import OpenAI from "openai"
+import type OpenAI from "openai"
 
-import { chatTools, runTool, type ToolCallSummary } from "@/lib/ai/chat-tools"
+import { createOpenAIClient } from "@/lib/ai/client"
+import { chatCompletionsTools, runTool, type ToolCallSummary } from "@/lib/ai/chat-tools"
+import { aiUnavailableResponse, isAiUnavailableError } from "@/lib/ai/errors"
 import { checkAndIncrementUsage, DAILY_LIMIT } from "@/lib/ai/rate-limit"
 import { createClient } from "@/lib/supabase/server"
 import { today } from "@/lib/today"
@@ -44,66 +46,72 @@ export async function POST(request: Request) {
     )
   }
 
+  if (!process.env.OPENAI_API_KEY) return aiUnavailableResponse()
+
   await supabase.from("chat_messages").insert({ user_id: user.id, role: "user", content: message })
 
-  const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
+  const client = createOpenAIClient()
   const usedTools: ToolCallSummary[] = []
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       try {
-        let input: OpenAI.Responses.ResponseInput = [
+        // Chat Completions, not Responses, and NOT streamed (the gateway behind
+        // OPENAI_BASE_URL supports neither the Responses API nor stream: true on Chat
+        // Completions -- both return a bare 400, confirmed by hand, 2026-12-07). Each full
+        // turn's answer is sent as one "text" event instead of many token deltas -- the
+        // client's wire protocol (text/tool/done/unavailable/error) is otherwise unchanged.
+        // Unlike Responses' previous_response_id, each turn resends the full message
+        // history, including the assistant's own prior tool-call message and every tool
+        // result so far.
+        const messages: OpenAI.ChatCompletionMessageParam[] = [
           { role: "system", content: SYSTEM_PROMPT },
-          ...history.slice(-20).map((m) => ({ role: m.role, content: m.content })),
+          ...history.slice(-20).map((m) => ({ role: m.role, content: m.content }) as OpenAI.ChatCompletionMessageParam),
           { role: "user", content: message },
         ]
-        let previousResponseId: string | undefined
         let finalText = ""
 
-        // Tool-calling loop: stream each turn's text, then either finish or feed
-        // tool outputs back in and continue (PLAN.md Phase 4).
+        // Tool-calling loop: each turn either finishes or feeds tool outputs back in and
+        // continues (PLAN.md Phase 4).
         for (let turn = 0; turn < 6; turn++) {
-          const responseStream = await client.responses.create({
+          const completion = await client.chat.completions.create({
             model: process.env.OPENAI_MODEL!,
-            tools: chatTools,
-            input,
-            previous_response_id: previousResponseId,
-            stream: true,
+            tools: chatCompletionsTools,
+            messages,
           })
 
-          let completed: OpenAI.Responses.Response | null = null
-          for await (const event of responseStream) {
-            if (event.type === "response.output_text.delta") {
-              finalText += event.delta
-              controller.enqueue(encode({ type: "text", delta: event.delta }))
-            } else if (event.type === "response.completed") {
-              completed = event.response
-            } else if (event.type === "response.failed" || event.type === "error") {
-              throw new Error("The model response failed.")
-            }
+          const choice = completion.choices[0]
+          const turnText = choice?.message?.content ?? ""
+          if (turnText) {
+            finalText += turnText
+            controller.enqueue(encode({ type: "text", delta: turnText }))
           }
-          if (!completed) throw new Error("The model stream ended unexpectedly.")
 
-          const calls = completed.output.filter(
-            (item): item is OpenAI.Responses.ResponseFunctionToolCall => item.type === "function_call"
+          // All of chatCompletionsTools are type: "function" -- we never define a custom tool.
+          const calls = (choice?.message?.tool_calls ?? []).filter(
+            (c): c is OpenAI.ChatCompletionMessageFunctionToolCall => c.type === "function"
           )
           if (!calls.length) break
 
-          const outputs: OpenAI.Responses.ResponseInputItem[] = []
+          messages.push({
+            role: "assistant",
+            // "" not null -- this gateway returns an empty body for a null content field.
+            content: turnText,
+            tool_calls: calls,
+          })
+
           for (const call of calls) {
             let args: Record<string, unknown> = {}
             try {
-              args = JSON.parse(call.arguments)
+              args = JSON.parse(call.function.arguments)
             } catch {
               // leave args empty; the tool will report what it can
             }
-            const { result, summary } = await runTool(supabase, user.id, call.name, args)
+            const { result, summary } = await runTool(supabase, user.id, call.function.name, args)
             usedTools.push(summary)
             controller.enqueue(encode({ type: "tool", label: summary.label }))
-            outputs.push({ type: "function_call_output", call_id: call.call_id, output: JSON.stringify(result) })
+            messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(result) })
           }
-          input = outputs
-          previousResponseId = completed.id
         }
 
         await supabase.from("chat_messages").insert({
@@ -115,7 +123,13 @@ export async function POST(request: Request) {
 
         controller.enqueue(encode({ type: "done", used: usedTools }))
       } catch (error) {
-        controller.enqueue(encode({ type: "error", message: error instanceof Error ? error.message : "Something went wrong." }))
+        if (isAiUnavailableError(error)) {
+          controller.enqueue(encode({ type: "unavailable" }))
+        } else {
+          controller.enqueue(
+            encode({ type: "error", message: error instanceof Error ? error.message : "Something went wrong." })
+          )
+        }
       } finally {
         controller.close()
       }

@@ -27,10 +27,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return <div className="forge-shell">
     <aside className="forge-sidebar">
       <Link href="/" className="forge-logo"><i>F</i><span>Forge</span></Link>
-      <nav className="forge-nav" aria-label="Main navigation">
+      <nav id="tour-nav" className="forge-nav" aria-label="Main navigation">
         {navItems.map(item => {
           const active = item.href === "/" ? pathname === "/" : item.href === "/profile" ? isYou : pathname.startsWith(item.href)
-          return <Link key={item.href} href={item.href} className={cn("forge-nav-link", active && "active")}><item.icon size={19}/><span>{item.label}</span></Link>
+          return <Link key={item.href} href={item.href} id={item.href === "/profile" ? "tour-profile" : undefined} className={cn("forge-nav-link", active && "active")}><item.icon size={19}/><span>{item.label}</span></Link>
         })}
       </nav>
       <div className="forge-sidebar-spacer" />

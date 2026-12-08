@@ -2,6 +2,8 @@
 
 import Markdown from "react-markdown"
 
+import { AiUnavailable } from "@/components/ai/ai-unavailable"
+
 import type { ChatMessage } from "./types"
 
 export function Messages({ messages, pending }: { messages: ChatMessage[]; pending: boolean }) {
@@ -20,9 +22,13 @@ export function Messages({ messages, pending }: { messages: ChatMessage[]; pendi
             }
           >
             {m.role === "assistant" ? (
-              <div className="[&_a]:text-primary [&_a]:underline [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-1 [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:pl-5">
-                <Markdown>{m.content || "..."}</Markdown>
-              </div>
+              m.unavailable ? (
+                <AiUnavailable feature="Ask Forge" />
+              ) : (
+                <div className="[&_a]:text-primary [&_a]:underline [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-1 [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:pl-5">
+                  <Markdown>{m.content || "..."}</Markdown>
+                </div>
+              )
             ) : (
               m.content
             )}
@@ -39,7 +45,7 @@ export function Messages({ messages, pending }: { messages: ChatMessage[]; pendi
               ))}
             </div>
           )}
-          {m.role === "assistant" && (
+          {m.role === "assistant" && !m.unavailable && (
             <p className="mt-1 text-xs text-muted-foreground">Not medical advice.</p>
           )}
         </div>

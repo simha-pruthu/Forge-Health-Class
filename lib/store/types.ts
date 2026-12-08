@@ -72,6 +72,8 @@ export interface Meal extends LogBase {
   proteinG?: number
   carbsG?: number
   fatG?: number
+  /** True when these numbers came from Snap a Meal (PLAN.md Phase 6) rather than being typed in. */
+  aiEstimated?: boolean
 }
 
 export interface WaterLog extends LogBase {

@@ -19,13 +19,13 @@ export function CompareBars({ current, previous, color = "var(--accent)" }: { cu
 export function AIOrb({ size = 48 }: { size?: number }) { return <span className="viz-orb" style={{ width: size, height: size }} aria-hidden="true"><Sparkles size={size * .34} /></span> }
 export function InsightRow({ children }: { children: React.ReactNode }) { const { setOpen } = useAskForge(); return <button className="viz-insight" onClick={() => setOpen(true)}><AIOrb size={30} /><span>{children}</span><b>Ask why →</b></button> }
 export function SubScore({ label, value, color }: { label: string; value: string; color: string }) { return <div className="viz-subscore"><div><i style={{ background: color }} />{label}</div><strong>{value}</strong></div> }
-export function HeroPanel({ children, className = "" }: { children: React.ReactNode; className?: string }) { return <section className={`viz-card ${className}`}>{children}</section> }
+export function HeroPanel({ children, className = "", id }: { children: React.ReactNode; className?: string; id?: string }) { return <section id={id} className={`viz-card ${className}`}>{children}</section> }
 export function Segmented({ values, value, onChange }: { values: string[]; value: string; onChange: (v: string) => void }) { return <div className="viz-segmented">{values.map(v => <button key={v} className={value === v ? "active" : ""} onClick={() => onChange(v)}>{v}</button>)}</div> }
 export function CompareTrend({ current, previous }: { current: number; previous: number }) { const up = current >= previous; return <span className="viz-trend">{up ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}{Math.abs(current - previous)}</span> }
 export function useTodayNumbers() {
-  const { metrics, logs, profile, plan, user } = useForge()
+  const { metrics, logs, profile, plan, user, updatePlanSessions } = useForge()
   const latest = (kind: string) => [...metrics].filter(m => m.kind === kind).sort((a,b) => b.time-a.time)[0]
   const recovery = latest("recovery")?.value ?? null, sleep = latest("sleep")?.value ?? null, load = latest("load")?.value ?? null
   const now = new Date().toLocaleDateString("sv-SE"), workouts = logs.workouts.filter(w => w.date === now), meals = logs.meals.filter(m => m.date === now), water = logs.water.filter(w => w.date === now).reduce((s,w) => s + w.ml, 0)
-  return { metrics, logs, profile, plan, recovery, sleep, load, workouts, meals, water, user }
+  return { metrics, logs, profile, plan, recovery, sleep, load, workouts, meals, water, user, updatePlanSessions }
 }

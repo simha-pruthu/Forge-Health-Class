@@ -46,6 +46,7 @@ interface ForgeStore extends ForgeData {
   toggleCustomizeWeek: (week: number) => void
   updatePlanSessions: (target: "repeating" | number, sessions: Session[]) => void
   importMetrics: (raw: RawMetric[]) => Promise<number>
+  loadDemoData: () => Promise<void>
   clearAll: () => void
   refresh: () => void
 }
@@ -165,6 +166,11 @@ export function ForgeProvider({
       },
       applyAiPlan: (result) => {
         const optimistic: Plan = {
+          // Carries forward any existing plan's id so this replaces it in place --
+          // otherwise the Supabase backend upserts a second "active: true" row, and every
+          // query that expects exactly one active plan (Today, Ask Forge, suggest-workout)
+          // breaks.
+          id: data.plan?.id,
           weeks: result.weeks,
           template: "Custom",
           start: today(),
@@ -201,6 +207,19 @@ export function ForgeProvider({
         const { metrics, added } = await repo.mergeMetrics(data.metrics, raw)
         setData((prev) => (prev ? { ...prev, metrics } : prev))
         return added
+      },
+
+      loadDemoData: async () => {
+        const { generateDemoBundle } = await import("@/lib/demo/generate-demo-data")
+        const bundle = generateDemoBundle()
+        await repo.loadDemoData(bundle.logs)
+        await repo.mergeMetrics(data.metrics, bundle.rawMetrics)
+        // Carries forward the existing plan's id (if any) so this replaces it in place
+        // instead of upserting a second row -- two "active: true" plan rows would break
+        // every other query that expects exactly one.
+        await repo.savePlan({ ...bundle.plan, id: data.plan?.id })
+        await repo.saveProfile({ ...data.profile, goal: bundle.goal })
+        await repo.load().then(setData)
       },
 
       clearAll: () => {

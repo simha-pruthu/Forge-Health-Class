@@ -2,6 +2,7 @@
 
 import * as React from "react"
 
+import { SnapAMeal } from "@/components/fuel/snap-a-meal"
 import { LogHistory } from "@/components/log-history"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -20,7 +21,7 @@ import { today } from "@/lib/today"
 const mealTypes = ["Breakfast", "Lunch", "Dinner", "Snack"]
 
 export function MealLogger() {
-  const { logs, addMeal, removeEntry } = useForge()
+  const { user, logs, addMeal, removeEntry } = useForge()
   const [date, setDate] = React.useState(today())
   const [name, setName] = React.useState("")
   const [mealType, setMealType] = React.useState(mealTypes[0])
@@ -34,6 +35,7 @@ export function MealLogger() {
 
   return (
     <div className="flex flex-col gap-4">
+      {user && <SnapAMeal />}
       <form
         className="grid gap-3 sm:grid-cols-2"
         onSubmit={(e) => {
@@ -108,6 +110,7 @@ export function MealLogger() {
             row.proteinG && `${row.proteinG} g protein`,
             row.carbsG && `${row.carbsG} g carbs`,
             row.fatG && `${row.fatG} g fat`,
+            row.aiEstimated && "AI estimate",
           ]
             .filter(Boolean)
             .join(" · "),

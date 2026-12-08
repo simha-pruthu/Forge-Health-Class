@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server"
-import OpenAI from "openai"
 
+import { createOpenAIClient } from "@/lib/ai/client"
+import { createJsonCompletion } from "@/lib/ai/chat-json"
+import { aiUnavailableResponse, isAiUnavailableError } from "@/lib/ai/errors"
 import { planJsonSchema, type PlanRequest, type PlanResult } from "@/lib/ai/plan-schema"
 import { createClient } from "@/lib/supabase/server"
 
@@ -46,41 +48,24 @@ export async function POST(request: Request) {
     .filter(Boolean)
     .join("\n")
 
-  const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
+  if (!process.env.OPENAI_API_KEY) return aiUnavailableResponse()
+  const client = createOpenAIClient()
 
-  let response
   try {
-    response = await client.responses.create({
+    const result = await createJsonCompletion<PlanResult>(client, {
       model: process.env.OPENAI_MODEL!,
-      input: [
-        {
-          role: "system",
-          content:
-            "You are a certified strength & conditioning coach building a weekly training plan. " +
-            "Use only the exercise names and session types given in the schema's enums -- never invent new ones. " +
-            "Spread sessions across the requested number of days per week, respecting the session length and any " +
-            "injuries or equipment limits. Keep the plan realistic for the person's stated experience level. " +
-            "This is not medical advice.",
-        },
-        { role: "user", content: context },
-      ],
-      text: {
-        format: {
-          type: "json_schema",
-          name: "training_plan",
-          strict: true,
-          schema: planJsonSchema,
-        },
-      },
+      system:
+        "You are a certified strength & conditioning coach building a weekly training plan. " +
+        "Use only the exercise names and session types given in the schema's enums -- never invent new ones. " +
+        "Spread sessions across the requested number of days per week, respecting the session length and any " +
+        "injuries or equipment limits. Keep the plan realistic for the person's stated experience level. " +
+        "This is not medical advice.",
+      user: context,
+      schema: planJsonSchema,
     })
-  } catch {
-    return NextResponse.json({ error: "The plan builder is unavailable right now. Try again shortly." }, { status: 502 })
-  }
-
-  try {
-    const result = JSON.parse(response.output_text) as PlanResult
     return NextResponse.json(result)
-  } catch {
-    return NextResponse.json({ error: "The plan builder returned something unexpected. Try again." }, { status: 502 })
+  } catch (error) {
+    if (isAiUnavailableError(error)) return aiUnavailableResponse()
+    return NextResponse.json({ error: "The plan builder is unavailable right now. Try again shortly." }, { status: 502 })
   }
 }

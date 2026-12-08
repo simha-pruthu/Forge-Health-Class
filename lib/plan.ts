@@ -1,5 +1,6 @@
-import { originalForgePhase, planTemplates } from "./exercise-library"
+import { originalForgePhase, planTemplates, weekdays } from "./exercise-library"
 import type { Plan, Session } from "./store/types"
+import { today } from "./today"
 
 export function effectiveSessions(plan: Plan, week: number): Session[] {
   return plan.overrides[week] ?? plan.sessions
@@ -32,7 +33,9 @@ export function buildPlan(previous: Plan | null, weeks: number, template: string
   const overrides = reset
     ? {}
     : Object.fromEntries(Object.entries(previous?.overrides ?? {}).filter(([week]) => Number(week) <= weeks))
-  return { weeks, template, start, sessions, phases, overrides }
+  // Carries the previous plan's id forward so saving this updates it in place instead of
+  // upserting a second "active: true" row (every active-plan query expects exactly one).
+  return { id: previous?.id, weeks, template, start, sessions, phases, overrides }
 }
 
 export function weekDateRange(plan: Plan, week: number): { start: Date; end: Date } {
@@ -47,4 +50,20 @@ export function dayDate(weekStart: Date, dayIndex: number): Date {
   const date = new Date(weekStart)
   date.setDate(date.getDate() + dayIndex)
   return date
+}
+
+/** The plan's week number + "Day N" label that fall on `date`, or null if `date` is before
+ *  the plan started or past its last week (used by the Daily Outlook card to find and swap
+ *  today's session). */
+export function sessionsForDate(plan: Plan, date: string = today()): { week: number; day: string; sessions: Session[] } | null {
+  for (let week = 1; week <= plan.weeks; week++) {
+    const { start } = weekDateRange(plan, week)
+    for (let i = 0; i < weekdays.length; i++) {
+      if (dayDate(start, i).toLocaleDateString("sv-SE") === date) {
+        const day = weekdays[i]
+        return { week, day, sessions: effectiveSessions(plan, week).filter((s) => s.day === day) }
+      }
+    }
+  }
+  return null
 }

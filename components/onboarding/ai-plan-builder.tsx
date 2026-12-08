@@ -4,12 +4,16 @@ import * as React from "react"
 import { motion } from "motion/react"
 import { toast } from "sonner"
 
+import { AiUnavailable } from "@/components/ai/ai-unavailable"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { planTemplates, weekdays, youtubeFormLink } from "@/lib/exercise-library"
 import type { PlanRequest, PlanResult } from "@/lib/ai/plan-schema"
+import { AiUnavailableError, postAi } from "@/lib/ai/fetch-ai"
+import { buildPlan } from "@/lib/plan"
 import { useForge } from "@/lib/store/context"
 import { AIUnavailable } from "@/components/forged"
+import { today } from "@/lib/today"
 
 export function AiPlanBuilder({
   request,
@@ -23,28 +27,36 @@ export function AiPlanBuilder({
   const [loading, setLoading] = React.useState(false)
   const [adjustment, setAdjustment] = React.useState("")
   const [error, setError] = React.useState("")
+  const [unavailable, setUnavailable] = React.useState(false)
 
   const build = React.useCallback(
     async (extra?: string) => {
       setLoading(true)
       setError("")
+      setUnavailable(false)
       try {
-        const res = await fetch("/api/ai/plan", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...request, adjustment: extra }),
-        })
-        const data = await res.json()
-        if (!res.ok) throw new Error(data.error || "The plan builder is unavailable.")
-        setResult(data as PlanResult)
+        const data = await postAi<PlanResult>("/api/ai/plan", { ...request, adjustment: extra })
+        setResult(data)
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Something went wrong.")
+        if (err instanceof AiUnavailableError) setUnavailable(true)
+        else setError(err instanceof Error ? err.message : "Something went wrong.")
       } finally {
         setLoading(false)
       }
     },
     [request]
   )
+
+  const useDefaultPlan = () => {
+    const fallback = buildPlan(null, 8, "Balanced", today())
+    applyAiPlan({
+      weeks: fallback.weeks,
+      rationale: "A balanced default plan -- the AI plan builder isn't connected yet.",
+      sessions: fallback.sessions,
+    })
+    toast.success("Default plan saved.")
+    onSaved?.()
+  }
 
   React.useEffect(() => {
     // Builds once on mount; "Regenerate"/"Adjust" trigger it explicitly after.
@@ -58,6 +70,15 @@ export function AiPlanBuilder({
       <div className="flex flex-col items-center gap-3 py-10 text-center">
         <div className="size-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
         <p className="text-sm text-muted-foreground">Building your plan...</p>
+      </div>
+    )
+  }
+
+  if (unavailable && !result) {
+    return (
+      <div className="flex flex-col items-center gap-3 py-10 text-center">
+        <AiUnavailable feature="The AI plan builder" />
+        <Button onClick={useDefaultPlan}>Use a default 8-week plan instead</Button>
       </div>
     )
   }

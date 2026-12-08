@@ -26,3 +26,10 @@ Static site: `index.html`, `app.js` (imports, metrics, goal, exercise library), 
 11. LOW: Water quick-add (forge.js ~214) calls `crypto.randomUUID()` with no fallback; crashes on plain HTTP. Use one shared `newId()` helper everywhere.
 12. LOW: Planner defaults to 21 weeks + Balanced; README says 2-16 weeks and 4 templates. Default to 8 weeks; update README to match the code.
 13. LOW: Status toast never hides and covers content; log dates accept the future. Auto-hide toast after ~4 s (keep `role="status"`); set `max` = today on date inputs.
+
+## Database safety
+- Never run SQL against the live Supabase project (no DROP/DELETE/TRUNCATE/UPDATE). Demo-data
+  loads and test resets go through the app's own Supabase client, as the signed-in user, with a
+  `user_id` filter -- the same path real user actions take, never a direct database connection.
+- Schema changes are a migration FILE only (`supabase/migrations/`). Never apply one yourself:
+  tell the user and they'll apply it (Claude chat has the access to do so).

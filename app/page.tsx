@@ -9,37 +9,66 @@ import { ForgeGate } from "@/components/forge-gate"
 import { useTodayNumbers, SegmentGauge, SegmentBar, MiniBars, DotMeter, WaveSpark, CompareBars, AIOrb, InsightRow, SubScore, HeroPanel, Segmented } from "@/components/viz"
 import { useAskForge } from "@/lib/ask-forge/context"
 import { kgToLb } from "@/lib/parsers/units"
+import { ProductTour } from "@/components/today/product-tour"
+import { AiUnavailableError, postAi } from "@/lib/ai/fetch-ai"
+import { readCachedOutlook, writeCachedOutlook } from "@/lib/ai/outlook-cache"
+import type { OutlookResult } from "@/lib/ai/outlook-schema"
+import { toast } from "sonner"
 import { today } from "@/lib/today"
-import { effectiveSessions } from "@/lib/plan"
+import { effectiveSessions, sessionsForDate } from "@/lib/plan"
 import { Button } from "@/components/ui/button"
 import { SuggestedChips } from "@/components/suggestions/suggested-chips"
 import { useForgeActions } from "@/lib/forge-actions/context"
-import { AIUnavailable } from "@/components/forged"
 
 export default function TodayPage() {
-  return <ForgeGate><TodayContent /></ForgeGate>
+  return <ForgeGate><ProductTour /><TodayContent /></ForgeGate>
 }
 
 function TodayContent() {
-  const { metrics, logs, profile, plan, user } = useTodayNumbers()
+  const { metrics, logs, profile, plan, user, updatePlanSessions } = useTodayNumbers()
   const { setOpen } = useAskForge()
   const { openAction } = useForgeActions()
   const router = useRouter()
   const { theme, setTheme } = useTheme()
-  const [aiUnavailable, setAiUnavailable] = React.useState(false)
   const [period, setPeriod] = React.useState("Workouts")
   const [selectedDate, setSelectedDate] = React.useState(today())
+  const [outlook, setOutlook] = React.useState<OutlookResult | null>(null)
+  const [outlookUnavailable, setOutlookUnavailable] = React.useState(false)
+  const [suggestionsUnavailable, setSuggestionsUnavailable] = React.useState(false)
+  const [swapped, setSwapped] = React.useState(false)
   const metric = (kind: string) => [...metrics].filter(m => m.kind === kind && m.date === selectedDate).sort((a,b) => b.time-a.time)[0]?.value ?? null
   const recovery = metric("recovery"), sleep = metric("sleep"), load = metric("load")
   const meals = logs.meals.filter(m => m.date === selectedDate)
   const water = logs.water.filter(w => w.date === selectedDate).reduce((sum,w) => sum + w.ml, 0)
+  const isToday = selectedDate === today()
+  const loadOutlook = React.useCallback(async (userId: string) => {
+    const date = today()
+    const cached = readCachedOutlook(userId, date)
+    if (cached) { setOutlook(cached); setOutlookUnavailable(false); return }
+    try {
+      const data = await postAi<OutlookResult>("/api/ai/outlook", {})
+      setOutlook(data)
+      setOutlookUnavailable(false)
+      writeCachedOutlook(userId, date, data)
+    } catch (error) {
+      if (error instanceof AiUnavailableError) setOutlookUnavailable(true)
+    }
+  }, [])
   React.useEffect(() => {
-    let live = true
-    fetch("/api/ai/outlook", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ date: selectedDate, recovery, sleep, load }) })
-      .then(r => r.ok ? r.json() : Promise.reject())
-      .then(() => live && setAiUnavailable(false)).catch(() => live && setAiUnavailable(true))
-    return () => { live = false }
-  }, [recovery, sleep, load, selectedDate])
+    if (user && isToday) void loadOutlook(user.id)
+  }, [user, isToday, loadOutlook])
+  const swapToday = () => {
+    if (!plan) return
+    const found = sessionsForDate(plan, today())
+    if (!found) return
+    const lightened = found.sessions.map(s => ({ ...s, mode: "Mobility", dose: "15-20 min, easy effort" }))
+    const sessionsForWeek = plan.overrides[found.week] ?? plan.sessions
+    const next = sessionsForWeek.filter(s => s.day !== found.day).concat(lightened)
+    updatePlanSessions(found.week, next)
+    setSwapped(true)
+    toast.success("Swapped today's session to something lighter.")
+  }
+  const aiUnavailable = (isToday && outlookUnavailable) || suggestionsUnavailable
   const weight = metric("weight"), weightDisplay = weight == null ? null : profile.units.weight === "lb" ? kgToLb(weight) : weight
   const calories = meals.reduce((s,m) => s + (m.calories ?? 0), 0), protein = meals.reduce((s,m) => s + (m.proteinG ?? 0), 0)
   const waterL = water / 1000, waterGoal = profile.waterGoalMl / 1000
@@ -63,20 +92,24 @@ function TodayContent() {
       <div className="today-greeting"><div className="today-avatar">{profileName(user).slice(0,1).toUpperCase()}</div><div><small>{date}</small><h1>Good {greeting()}, {profileName(user)} <span>✦</span></h1></div></div>
       <div className="today-header-actions"><div className="today-daynav"><button aria-label="Previous day" onClick={() => setSelectedDate(shiftDate(selectedDate, -1))}><ArrowLeft size={16}/><span>Yesterday</span></button><b>{selectedDate === today() ? "Today" : selected.toLocaleDateString("en-US",{weekday:"short"})}</b><button aria-label="Next day" disabled={selectedDate >= today()} onClick={() => setSelectedDate(shiftDate(selectedDate, 1))}><span>Tomorrow</span><ArrowRight size={16}/></button></div><button className="today-icon" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label="Toggle theme">◐</button><Button className="today-plus" aria-label="Quick log" onClick={() => document.dispatchEvent(new Event("forge:quick-log"))}><Plus size={18}/><span>Log</span></Button></div>
     </header>
-    
-    <div className="today-grid">
+
+    <div id="tour-today" className="today-grid">
       <HeroPanel className="today-hero"><div className="today-cardhead"><div><span className="today-eyebrow">Your readiness</span><h2>Recovery</h2></div><span className="today-status" style={{ color: recovery == null ? "var(--text-3)" : recovery >= 67 ? "var(--good)" : recovery >= 34 ? "var(--warn)" : "var(--bad)" }}>{recovery == null ? "No data" : recovery >= 67 ? "Ready to push" : recovery >= 34 ? "Take it steady" : "Recover"}</span></div>
         <Link href="/metric/recovery" className="today-gauge-link" aria-label="View recovery details"><SegmentGauge value={recovery} size={270}/></Link><div className="today-score-label">{recovery == null ? "Connect a recovery source" : "A strong day to make progress"}</div>
         <div className="today-subscores"><Link href="/metric/sleep"><SubScore label="Sleep" value={sleepValue} color="var(--sleep)"/></Link><Link href="/metric/load"><SubScore label="Load" value={load == null ? "—" : `${load}`} color="var(--accent)"/></Link><Link href="/metric/hrv"><SubScore label="HRV" value={metric("hrv") == null ? "—" : `${metric("hrv")} ms`} color="var(--water)"/></Link></div>
-        {!aiUnavailable && recovery != null && <InsightRow><>{recovery}% recovered{sleep != null ? ` and ${sleep.toFixed(1)} h sleep` : ""} — ready for your next session.</></InsightRow>}
-        {aiUnavailable && <AIUnavailable compact fallbackTitle="Use your readiness data"><p>Daily outlook isn’t available right now. Your recovery values and training plan are still here.</p></AIUnavailable>}
-        <SuggestedChips surface="today" count={3} layout="horizontal" compact/>
-        {recovery == null && <div className="today-ai-unavailable"><Sparkles size={16}/><span>Connect an app to see recovery. <Link href="/profile">Connect an app →</Link></span></div>}
+        <div data-testid="daily-outlook">
+          {isToday && outlook && !outlookUnavailable && <InsightRow><>{outlook.headline}</></InsightRow>}
+          {!isToday && recovery != null && !aiUnavailable && <InsightRow><>{recovery}% recovered{sleep != null ? ` and ${sleep.toFixed(1)} h sleep` : ""} — ready for your next session.</></InsightRow>}
+          {isToday && outlook?.suggestLighter && <Button variant="outline" size="sm" className="today-swap-lighter" onClick={swapToday} disabled={swapped}>{swapped ? "Swapped to a lighter session" : "Swap to a lighter session"}</Button>}
+          {aiUnavailable && <div className="today-ai-unavailable"><Sparkles size={16}/><span>AI isn’t connected yet — your recovery data and plan are still here.</span></div>}
+        </div>
+        <SuggestedChips surface="today" count={3} layout="horizontal" compact quiet onUnavailable={setSuggestionsUnavailable}/>
+        {!aiUnavailable && recovery == null && <div className="today-ai-unavailable"><Sparkles size={16}/><span>Connect an app to see recovery. <Link href="/profile">Connect an app →</Link></span></div>}
       </HeroPanel>
       <HeroPanel className="today-session"><div className="today-cardhead"><div><span className="today-eyebrow">Your training</span><h2>Today’s session</h2></div><Link href="/train" className="today-more">Plan <ArrowRight size={15}/></Link></div>
         {session ? <><div className="today-session-hero"><span className="today-tag">{session.mode || "Training"}</span><h3>{session.exercise || session.mode}</h3><div className="today-session-meta"><span><Clock3 size={14}/>45 min</span><span><Activity size={14}/>{session.dose}</span></div></div><div className="today-exercise"><span>1</span><div><b>{session.exercise || "Planned workout"}</b><small>{session.dose}</small></div><span className="today-muscle">{session.mode}</span></div><Button onClick={() => router.push("/train")} className="today-start"><Dumbbell size={16}/> Start session</Button></> : <div className="today-no-session"><p>No session planned for today.</p><Link href="/train">Build your week <ArrowRight size={16}/></Link></div>}
       </HeroPanel>
-      <HeroPanel className="today-ask"><AIOrb size={84}/><h2>Ask Forge</h2><p>Questions about your recovery, training or food.</p><button onClick={() => setOpen(true)} className="today-prompt"><Sparkles size={15}/>Why should I focus today?</button><button onClick={() => setOpen(true)} className="today-prompt"><Sparkles size={15}/>Help me plan my week</button><button onClick={() => setOpen(true)} className="today-prompt"><Sparkles size={15}/>Am I eating enough protein?</button><button onClick={() => setOpen(true)} className="today-ask-open">Ask Forge a question <ArrowRight size={15}/></button><button className="today-music-button" onClick={() => openAction("music", "")}><span className="today-music-icon"><Music2 size={17}/></span><span><b>Workout music</b><small>Make a mix for today</small></span><ArrowRight size={15}/></button></HeroPanel>
+      <HeroPanel id="tour-ask-forge" className="today-ask"><AIOrb size={84}/><h2>Ask Forge</h2><p>Questions about your recovery, training or food.</p><button onClick={() => setOpen(true)} className="today-prompt"><Sparkles size={15}/>Why should I focus today?</button><button onClick={() => setOpen(true)} className="today-prompt"><Sparkles size={15}/>Help me plan my week</button><button onClick={() => setOpen(true)} className="today-prompt"><Sparkles size={15}/>Am I eating enough protein?</button><button onClick={() => setOpen(true)} className="today-ask-open">Ask Forge a question <ArrowRight size={15}/></button><button className="today-music-button" onClick={() => openAction("music", "")}><span className="today-music-icon"><Music2 size={17}/></span><span><b>Workout music</b><small>Make a mix for today</small></span><ArrowRight size={15}/></button></HeroPanel>
       <HeroPanel className="today-tile"><div className="today-tile-top"><span className="today-metric-icon sleep"><Moon/></span><span className="today-chip">Last 7 nights</span></div><MiniBars values={stepsBars}/><div className="today-tile-value"><strong>{sleepValue}</strong><span>Sleep</span></div><Link href="/metric/sleep" className="today-tile-link" aria-label="View sleep details"/></HeroPanel>
       <HeroPanel className="today-tile"><div className="today-tile-top"><span className="today-metric-icon cal"><Flame/></span><span className="today-caption">{calories.toLocaleString()} / 2,300</span></div><SegmentBar value={calories} total={2300} color="var(--cal)"/><div className="today-tile-value"><strong>{calories.toLocaleString()}<small>kcal</small></strong><span>Calories</span></div><Link href="/metric/calories" className="today-tile-link" aria-label="View calorie details"/></HeroPanel>
       <HeroPanel className="today-tile"><div className="today-tile-top"><span className="today-metric-icon water"><Droplets/></span><Link href="/metric/water" className="today-icon-small" aria-label="View water details"><Plus size={16}/></Link></div><DotMeter value={Math.min(8, Math.round(waterL / Math.max(waterGoal, 1) * 8))}/><div className="today-tile-value"><strong>{waterL.toFixed(1)}<small>/ {waterGoal.toFixed(1)} L</small></strong><span>Water</span></div><Link href="/metric/water" className="today-tile-link" aria-label="View water details"/></HeroPanel>

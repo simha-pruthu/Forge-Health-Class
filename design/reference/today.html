@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forge — Today (design reference)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ================= TOKENS ================= */
+:root, [data-theme="light"] {
+  --bg: #F3F4F1;
+  --surface: #FFFFFF;
+  --surface-2: #F5F6F3;
+  --surface-3: #ECEEE8;
+  --border: rgba(20, 24, 16, 0.06);
+  --text: #14160F;
+  --text-2: #5C6157;
+  --text-3: #9A9F94;
+  --accent: #B6E06A;          /* soft lime, not neon */
+  --accent-strong: #8FBF3F;   /* lime for text/icons on light */
+  --accent-ink: #1B2410;      /* text on accent */
+  --accent-soft: rgba(182, 224, 106, 0.18);
+  --track: #E6E8E1;
+  --primary: #14160F;         /* primary button in light = ink */
+  --primary-ink: #FFFFFF;
+  --shadow: 0 1px 2px rgba(20,24,16,.04), 0 8px 24px rgba(20,24,16,.05);
+  --good: #7DBE4E; --warn: #E3B341; --bad: #E2725B;
+  --sleep: #8E8BE8; --water: #6FB7E0; --cal: #E8A25B;
+}
+[data-theme="dark"] {
+  --bg: #0D0F0C;
+  --surface: #161914;
+  --surface-2: #1D211A;
+  --surface-3: #252A21;
+  --border: rgba(255,255,255,0.06);
+  --text: #F1F3EC;
+  --text-2: #A7AD9E;
+  --text-3: #6E7468;
+  --accent: #B6E06A;
+  --accent-strong: #B6E06A;
+  --accent-ink: #141A0B;
+  --accent-soft: rgba(182, 224, 106, 0.12);
+  --track: #2A2F26;
+  --primary: #B6E06A;
+  --primary-ink: #141A0B;
+  --shadow: 0 1px 0 rgba(255,255,255,.03) inset;
+  --good: #9ACD5E; --warn: #E7C15A; --bad: #E8826D;
+  --sleep: #A3A0F2; --water: #84C6EA; --cal: #EDB274;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: "Manrope", system-ui, sans-serif; background: var(--bg); color: var(--text);
+  -webkit-font-smoothing: antialiased; }
+.num { font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+
+/* ================= LAYOUT ================= */
+.app { display: grid; grid-template-columns: 248px 1fr; min-height: 100vh; }
+.side { padding: 28px 18px; display: flex; flex-direction: column; gap: 6px; border-right: 1px solid var(--border); }
+.logo { font-weight: 700; font-size: 22px; letter-spacing: -0.03em; padding: 0 10px 22px; display: flex; align-items: center; gap: 10px; }
+.logo i { width: 28px; height: 28px; border-radius: 9px; background: var(--accent); display: grid; place-items: center; }
+.logo i svg { width: 16px; height: 16px; color: var(--accent-ink); }
+.nav a { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 14px; color: var(--text-2);
+  text-decoration: none; font-weight: 500; font-size: 14.5px; }
+.nav a svg { width: 19px; height: 19px; }
+.nav a.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.nav a.on svg { color: var(--accent-strong); }
+.side .spacer { flex: 1; }
+.ask-side { margin: 0 4px; padding: 16px; border-radius: 20px; background: var(--surface); box-shadow: var(--shadow); }
+.ask-side .orb { width: 40px; height: 40px; }
+.ask-side h4 { font-size: 14px; font-weight: 600; margin: 12px 0 4px; }
+.ask-side p { font-size: 12.5px; color: var(--text-2); line-height: 1.45; }
+.ask-side button { margin-top: 12px; width: 100%; }
+
+main { padding: 28px 36px 40px; max-width: 1360px; width: 100%; }
+.top { display: flex; align-items: center; gap: 16px; margin-bottom: 26px; }
+.avatar { width: 46px; height: 46px; border-radius: 50%; background: linear-gradient(135deg,#C9D6B6,#7F9466); display: grid; place-items: center; font-weight: 700; color: #20261A; }
+.hello small { display: block; color: var(--text-3); font-size: 13px; font-weight: 500; }
+.hello b { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+.top .grow { flex: 1; }
+.daynav { display: flex; align-items: center; gap: 4px; background: var(--surface); border-radius: 999px; padding: 4px; box-shadow: var(--shadow); }
+.daynav span { padding: 7px 14px; font-size: 13px; font-weight: 600; }
+.iconbtn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--surface);
+  border: 0; color: var(--text); box-shadow: var(--shadow); cursor: pointer; }
+.iconbtn.sm { width: 32px; height: 32px; background: transparent; box-shadow: none; color: var(--text-2); }
+.iconbtn svg { width: 18px; height: 18px; }
+.btn { border: 0; border-radius: 999px; padding: 12px 20px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; justify-content: center; }
+.btn-primary { background: var(--primary); color: var(--primary-ink); }
+.btn-ghost { background: var(--surface-2); color: var(--text); }
+.btn svg { width: 16px; height: 16px; }
+
+.grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 20px; }
+.card { background: var(--surface); border-radius: 28px; padding: 24px; box-shadow: var(--shadow); position: relative; overflow: hidden; }
+.card h3 { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
+.card .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.muted { color: var(--text-2); }
+.cap { color: var(--text-3); font-size: 12.5px; font-weight: 500; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--surface-2); color: var(--text-2); }
+.chip.up { background: var(--accent-soft); color: var(--accent-strong); }
+[data-theme="light"] .chip.up { color: #5E8A22; }
+.chip svg { width: 13px; height: 13px; }
+
+/* Hero readiness */
+.hero { grid-column: span 5; display: flex; flex-direction: column; }
+.gauge-wrap { position: relative; display: grid; place-items: center; margin: 6px auto 0; width: 100%; max-width: 360px; }
+.gauge-center { position: absolute; bottom: 8px; text-align: center; }
+.gauge-center .big { font-size: 64px; font-weight: 300; line-height: 1; }
+.gauge-center .big small { font-size: 22px; color: var(--text-3); font-weight: 400; }
+.gauge-center .lbl { font-size: 13px; color: var(--text-2); margin-top: 6px; font-weight: 500; }
+.insight { margin-top: 16px; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; background: var(--surface-2); }
+.insight .orb { width: 28px; height: 28px; flex: none; }
+.insight p { font-size: 13.5px; line-height: 1.45; }
+.insight p b { font-weight: 600; }
+.subscores { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-top: 14px; }
+.sub { padding: 12px; border-radius: 16px; border: 1px solid var(--border); }
+.sub .v { font-size: 20px; font-weight: 500; }
+.sub .v small { font-size: 12px; color: var(--text-3); font-weight: 500; }
+.sub .dotline { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); margin-bottom: 4px; font-weight: 500; }
+.dot { width: 8px; height: 8px; border-radius: 50%; }
+
+/* Session */
+.session { grid-column: span 4; display: flex; flex-direction: column; }
+.session-hero { border-radius: 22px; padding: 18px; margin: -4px -4px 14px; min-height: 132px;
+  background: radial-gradient(120% 120% at 100% 0%, rgba(182,224,106,.35), transparent 55%), linear-gradient(160deg, var(--surface-3), var(--surface-2));
+  display: flex; flex-direction: column; justify-content: space-between; }
+.session-hero .tag { align-self: flex-start; background: var(--accent); color: var(--accent-ink); font-size: 11.5px; font-weight: 700; padding: 5px 10px; border-radius: 999px; }
+.session-hero h2 { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; margin-top: 18px; }
+.session-hero .meta { display: flex; gap: 14px; margin-top: 8px; font-size: 12.5px; color: var(--text-2); font-weight: 500; }
+.session-hero .meta span { display: inline-flex; align-items: center; gap: 5px; }
+.session-hero .meta svg { width: 14px; height: 14px; }
+.ex { display: flex; align-items: center; gap: 12px; padding: 10px 2px; border-top: 1px solid var(--border); }
+.ex:first-of-type { border-top: 0; }
+.ex .n { width: 30px; height: 30px; border-radius: 10px; background: var(--surface-2); display: grid; place-items: center; font-size: 12px; font-weight: 700; color: var(--text-2); }
+.ex .t { flex: 1; font-size: 14px; font-weight: 600; }
+.ex .t small { display: block; font-size: 12px; color: var(--text-3); font-weight: 500; margin-top: 2px; }
+.ex .m { font-size: 11px; font-weight: 600; color: var(--text-2); background: var(--surface-2); padding: 4px 8px; border-radius: 999px; }
+.session .btn { margin-top: auto; }
+
+/* Ask Forge card */
+.ask { grid-column: span 3; display: flex; flex-direction: column; align-items: center; text-align: center;
+  background: radial-gradient(90% 60% at 50% 0%, var(--accent-soft), transparent 70%), var(--surface); }
+.orb { border-radius: 50%; background:
+  radial-gradient(circle at 30% 28%, #F4FFD9 0%, transparent 32%),
+  radial-gradient(circle at 70% 70%, #6FA83A 0%, transparent 55%),
+  radial-gradient(circle at 50% 50%, #C3EA7C, #8CC24A);
+  box-shadow: 0 10px 30px rgba(140,194,74,.35); }
+.ask .orb { width: 84px; height: 84px; margin: 14px 0 18px; animation: float 6s ease-in-out infinite; }
+@keyframes float { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
+.ask h3 { justify-content: center; font-size: 18px; }
+.ask p { font-size: 13px; color: var(--text-2); margin: 6px 0 16px; line-height: 1.45; }
+.prompts { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.prompt { text-align: left; padding: 11px 14px; border-radius: 14px; background: var(--surface-2); font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 10px; color: var(--text); }
+.prompt svg { width: 15px; height: 15px; color: var(--accent-strong); flex: none; }
+[data-theme="light"] .prompt svg { color: #6E9B2E; }
+.composer { margin-top: auto; width: 100%; display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border-radius: 999px; background: var(--surface-2); margin-top: 14px; }
+.composer > span:first-child { flex: 1; text-align: left; font-size: 13px; color: var(--text-3); }
+.composer .send { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--primary); color: var(--primary-ink); display: grid; place-items: center; }
+.composer .send svg { width: 15px; height: 15px; }
+
+/* Metric tiles */
+.tile { grid-column: span 3; display: flex; flex-direction: column; min-height: 196px; }
+.tile .ic { width: 40px; height: 40px; border-radius: 50%; background: var(--surface-2); display: grid; place-items: center; }
+.tile .ic svg { width: 18px; height: 18px; }
+.tile .row1 { display: flex; justify-content: space-between; align-items: flex-start; }
+.tile .val { margin-top: auto; }
+.tile .val .v { font-size: 38px; font-weight: 300; line-height: 1; }
+.tile .val .v small { font-size: 15px; color: var(--text-3); font-weight: 500; margin-left: 4px; }
+.tile .val .l { font-size: 14px; font-weight: 600; margin-top: 6px; }
+.segbar { display: flex; gap: 3px; height: 34px; margin-top: 14px; }
+.segbar i { flex: 1; border-radius: 4px; background: var(--track); }
+.segbar i.on { background: var(--accent); }
+.minibars { display: flex; align-items: flex-end; gap: 6px; height: 44px; margin-top: 14px; }
+.minibars i { flex: 1; border-radius: 6px; background: var(--track); }
+.minibars i.on { background: var(--sleep); opacity: .85; }
+.minibars i.today { background: var(--sleep); }
+.waterdots { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin-top: 14px; }
+.waterdots i { aspect-ratio: 1; border-radius: 50%; background: var(--track); }
+.waterdots i.on { background: var(--water); }
+svg.wave { width: 100%; height: 50px; margin-top: 10px; }
+
+/* Week */
+.week { grid-column: span 7; }
+.wk-stats { display: flex; gap: 28px; margin: 8px 0 18px; }
+.wk-stats .v { font-size: 28px; font-weight: 300; }
+.wk-stats .v small { font-size: 13px; color: var(--text-3); margin-left: 3px; font-weight: 500; }
+.wk-stats .l { font-size: 12.5px; color: var(--text-2); font-weight: 500; }
+.chart { display: grid; grid-template-columns: repeat(7, 1fr); gap: 14px; align-items: end; height: 150px; }
+.col { display: flex; flex-direction: column; align-items: center; gap: 8px; height: 100%; justify-content: flex-end; }
+.col .bar { width: 100%; max-width: 46px; border-radius: 12px; background: var(--track); position: relative; overflow: hidden; }
+.col .bar b { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 12px; background: var(--accent); }
+.col .bar.last b { background: var(--surface-3); }
+.col .d { font-size: 12px; color: var(--text-3); font-weight: 600; }
+.col.today .d { color: var(--text); }
+.col.today .bar { outline: 2px solid var(--accent); outline-offset: 3px; }
+.seg { display: inline-flex; background: var(--surface-2); border-radius: 999px; padding: 4px; }
+.seg span { padding: 6px 14px; font-size: 12.5px; font-weight: 600; border-radius: 999px; color: var(--text-2); }
+.seg span.on { background: var(--primary); color: var(--primary-ink); }
+
+/* Highlights */
+.highlights { grid-column: span 5; display: flex; flex-direction: column; gap: 12px; }
+.hl { padding: 16px; border-radius: 20px; background: var(--surface-2); display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; }
+.hl p { font-size: 14px; line-height: 1.45; }
+.hl p b { font-weight: 700; }
+.hl .cmp { display: flex; flex-direction: column; gap: 6px; width: 110px; }
+.hl .cmp div { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-3); font-weight: 600; }
+.hl .cmp i { height: 8px; border-radius: 4px; display: block; }
+.hl a { grid-column: 1 / -1; font-size: 12.5px; font-weight: 600; color: var(--text-2); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+
+/* Theme toggle in corner */
+.theme { position: fixed; right: 20px; bottom: 20px; }
+
+/* ================= MOBILE ================= */
+@media (max-width: 760px) {
+  .app { grid-template-columns: 1fr; }
+  .side { display: none; }
+  main { padding: 18px 16px 110px; }
+  .top { margin-bottom: 18px; }
+  .daynav, .top .search { display: none; }
+  .grid { gap: 14px; }
+  .hero, .session, .ask, .week, .highlights { grid-column: span 12; }
+  .tile { grid-column: span 6; min-height: 170px; padding: 18px; }
+  .tile .val .v { font-size: 30px; }
+  .card { border-radius: 26px; padding: 20px; }
+  .ask { display: none; }
+  .gauge-center .big { font-size: 54px; }
+  .chart { height: 120px; gap: 8px; }
+  .wk-stats { gap: 18px; }
+  .tabbar { position: fixed; left: 12px; right: 12px; bottom: 14px; height: 68px; border-radius: 26px; background: var(--surface);
+    box-shadow: 0 10px 40px rgba(0,0,0,.18); display: grid; grid-template-columns: repeat(5,1fr); align-items: center; padding: 0 6px; }
+  [data-theme="dark"] .tabbar { box-shadow: 0 10px 40px rgba(0,0,0,.5); border: 1px solid var(--border); }
+  .tabbar a { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600; color: var(--text-3); text-decoration: none; }
+  .tabbar a svg { width: 21px; height: 21px; }
+  .tabbar a.on { color: var(--text); }
+  .tabbar a.on svg { color: var(--accent-strong); }
+  .tabbar .center { width: 54px; height: 54px; border-radius: 50%; margin: -26px auto 0; }
+  .theme { display: none; }
+}
+@media (min-width: 761px) { .tabbar { display: none; } }
+@media (min-width: 761px) and (max-width: 1180px) {
+  .hero { grid-column: span 7; } .session { grid-column: span 5; } .ask { grid-column: span 12; flex-direction: row; text-align: left; gap: 20px; }
+  .ask .orb { margin: 0; } .ask .prompts { flex-direction: row; } .ask .composer { display: none; }
+  .tile { grid-column: span 6; } .week, .highlights { grid-column: span 12; }
+}
+@media (prefers-reduced-motion: reduce) { .ask .orb { animation: none; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-dumbbell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></symbol>
+  <symbol id="i-leaf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19c0-9 5-14 15-14 0 10-5 15-14 15"/><path d="M5 19 14 10"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></symbol>
+  <symbol id="i-flame" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22c4 0 7-3 7-7 0-5-5-7-5-12-3 2-7 6-7 11a5 5 0 0 0 1 3c-1-3 2-4 2-4 0 3 2 4 2 6"/></symbol>
+  <symbol id="i-drop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s7 7.5 7 12a7 7 0 0 1-14 0c0-4.5 7-12 7-12z"/></symbol>
+  <symbol id="i-scale" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M8.5 10a4 4 0 0 1 7 0l-2.5 2"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+</svg>
+
+<div class="app">
+  <aside class="side">
+    <div class="logo"><i><svg><use href="#i-flame"/></svg></i>Forge</div>
+    <nav class="nav">
+      <a class="on" href="#"><svg><use href="#i-home"/></svg>Today</a>
+      <a href="#"><svg><use href="#i-dumbbell"/></svg>Train</a>
+      <a href="#"><svg><use href="#i-leaf"/></svg>Fuel</a>
+      <a href="#"><svg><use href="#i-chart"/></svg>Progress</a>
+      <a href="#"><svg><use href="#i-user"/></svg>You</a>
+    </nav>
+    <div class="spacer"></div>
+    <div class="ask-side">
+      <div class="orb"></div>
+      <h4>Ask Forge</h4>
+      <p>Your coach knows your sleep, training and meals.</p>
+      <button class="btn btn-primary"><svg><use href="#i-spark"/></svg>Ask a question</button>
+    </div>
+  </aside>
+
+  <main>
+    <div class="top">
+      <div class="avatar">P</div>
+      <div class="hello"><small>Monday, Dec 7</small><b>Good afternoon, Pruthu</b></div>
+      <div class="grow"></div>
+      <div class="daynav"><button class="iconbtn sm"><svg><use href="#i-left"/></svg></button><span>Today</span><button class="iconbtn sm" disabled style="opacity:.35"><svg><use href="#i-right"/></svg></button></div>
+      <button class="iconbtn search"><svg><use href="#i-search"/></svg></button>
+      <button class="btn btn-primary" style="padding:11px 16px"><svg><use href="#i-plus"/></svg>Log</button>
+    </div>
+
+    <section class="grid">
+      <!-- READINESS -->
+      <article class="card hero">
+        <div class="head"><h3>Readiness</h3><button class="iconbtn sm"><svg><use href="#i-dots"/></svg></button></div>
+        <div class="gauge-wrap">
+          <svg id="gauge" viewBox="0 0 320 180" width="100%"></svg>
+          <div class="gauge-center"><div class="big num">89<small>/100</small></div><div class="lbl">Recovered · push day</div></div>
+        </div>
+        <div class="insight"><div class="orb"></div><p><b>Great night.</b> 7.4 h sleep and HRV above your average. Good day for your lower-body session.</p></div>
+        <div class="subscores">
+          <div class="sub"><div class="dotline"><i class="dot" style="background:var(--sleep)"></i>Sleep</div><div class="v num">7.4<small> h</small></div></div>
+          <div class="sub"><div class="dotline"><i class="dot" style="background:var(--good)"></i>HRV</div><div class="v num">68<small> ms</small></div></div>
+          <div class="sub"><div class="dotline"><i class="dot" style="background:var(--cal)"></i>Load</div><div class="v num">11.2<small> /21</small></div></div>
+        </div>
+      </article>
+
+      <!-- SESSION -->
+      <article class="card session">
+        <div class="session-hero">
+          <span class="tag">Today · Week 3</span>
+          <div>
+            <h2>Lower body strength</h2>
+            <div class="meta"><span><svg><use href="#i-clock"/></svg>50 min</span><span><svg><use href="#i-dumbbell"/></svg>5 exercises</span><span><svg><use href="#i-flame"/></svg>~420 kcal</span></div>
+          </div>
+        </div>
+        <div class="ex"><span class="n">1</span><span class="t">Back squat<small>4 × 6 · 185 lb</small></span><span class="m">Quads</span></div>
+        <div class="ex"><span class="n">2</span><span class="t">Romanian deadlift<small>3 × 8 · 135 lb</small></span><span class="m">Hamstrings</span></div>
+        <div class="ex"><span class="n">3</span><span class="t">Walking lunge<small>3 × 12</small></span><span class="m">Glutes</span></div>
+        <div class="ex"><span class="n">4</span><span class="t">Leg press<small>3 × 10 · 270 lb</small></span><span class="m">Quads</span></div>
+        <div class="ex" style="color:var(--text-3);font-size:13px;font-weight:600;padding-left:44px">+1 more</div>
+        <div style="height:14px"></div>
+        <button class="btn btn-primary"><svg><use href="#i-play"/></svg>Start session</button>
+      </article>
+
+      <!-- ASK FORGE -->
+      <article class="card ask">
+        <div class="orb"></div>
+        <h3>Ask Forge</h3>
+        <p>Questions about your recovery, training or food.</p>
+        <div class="prompts">
+          <div class="prompt"><svg><use href="#i-spark"/></svg>Why is my HRV up today?</div>
+          <div class="prompt"><svg><use href="#i-spark"/></svg>Plan my week around exams</div>
+          <div class="prompt"><svg><use href="#i-spark"/></svg>Am I eating enough protein?</div>
+        </div>
+        <div class="composer"><span>Ask anything…</span><span class="send"><svg><use href="#i-send"/></svg></span></div>
+      </article>
+
+      <!-- TILES -->
+      <article class="card tile">
+        <div class="row1"><span class="ic" style="color:var(--sleep)"><svg><use href="#i-moon"/></svg></span><span class="chip up"><svg><use href="#i-up"/></svg>+24 min</span></div>
+        <div class="minibars" id="sleepbars"></div>
+        <div class="val"><div class="v num">7.4<small>h</small></div><div class="l">Sleep</div></div>
+      </article>
+      <article class="card tile">
+        <div class="row1"><span class="ic" style="color:var(--cal)"><svg><use href="#i-flame"/></svg></span><span class="cap num">1,610 / 2,300</span></div>
+        <div class="segbar" id="calbar"></div>
+        <div class="val"><div class="v num">1,610<small>kcal</small></div><div class="l">Calories</div></div>
+      </article>
+      <article class="card tile">
+        <div class="row1"><span class="ic" style="color:var(--water)"><svg><use href="#i-drop"/></svg></span><button class="iconbtn sm" style="background:var(--surface-2)"><svg><use href="#i-plus"/></svg></button></div>
+        <div class="waterdots" id="water"></div>
+        <div class="val"><div class="v num">1.5<small>/ 2.0 L</small></div><div class="l">Water</div></div>
+      </article>
+      <article class="card tile">
+        <div class="row1"><span class="ic" style="color:var(--text-2)"><svg><use href="#i-scale"/></svg></span><span class="chip"><svg style="transform:rotate(90deg)"><use href="#i-up"/></svg>−1.2 lb</span></div>
+        <svg class="wave" viewBox="0 0 200 50" preserveAspectRatio="none">
+          <defs><linearGradient id="wg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#B6E06A" stop-opacity=".35"/><stop offset="1" stop-color="#B6E06A" stop-opacity="0"/></linearGradient></defs>
+          <path d="M0 18 C25 10 40 30 60 24 S100 12 120 22 S160 34 200 30 L200 50 L0 50Z" fill="url(#wg)"/>
+          <path d="M0 18 C25 10 40 30 60 24 S100 12 120 22 S160 34 200 30" fill="none" stroke="#B6E06A" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+        <div class="val"><div class="v num">158.5<small>lb</small></div><div class="l">Weight · goal 157.9</div></div>
+      </article>
+
+      <!-- WEEK -->
+      <article class="card week">
+        <div class="head"><h3>This week</h3><div class="seg"><span class="on">Workouts</span><span>Time</span><span>Volume</span></div></div>
+        <div class="wk-stats">
+          <div><div class="v num">3<small>/ 4</small></div><div class="l">Sessions</div></div>
+          <div><div class="v num">2h 35<small>min</small></div><div class="l">Active time</div></div>
+          <div><div class="v num">+18<small>%</small></div><div class="l">vs last week</div></div>
+        </div>
+        <div class="chart" id="weekchart"></div>
+        <div style="display:flex;gap:16px;margin-top:14px" class="cap"><span style="display:inline-flex;align-items:center;gap:6px"><i class="dot" style="background:var(--accent)"></i>This week</span><span style="display:inline-flex;align-items:center;gap:6px"><i class="dot" style="background:var(--track)"></i>Last week</span></div>
+      </article>
+
+      <!-- HIGHLIGHTS -->
+      <div class="highlights">
+        <article class="card" style="padding:20px">
+          <div class="head" style="margin-bottom:12px"><h3>Highlights</h3><span class="cap">See all</span></div>
+          <div class="hl">
+            <p>You slept <b style="color:var(--sleep)">24 min more</b> on average this week than last week.</p>
+            <div class="cmp"><div><i style="width:100%;background:var(--sleep)"></i></div><div><i style="width:86%;background:var(--track)"></i></div></div>
+            <a href="#">Ask Forge why →</a>
+          </div>
+          <div class="hl" style="margin-top:10px">
+            <p>Protein hit your goal on <b style="color:var(--accent-strong)">5 of 7</b> days.</p>
+            <div class="cmp" style="flex-direction:row;gap:4px;align-items:flex-end;height:28px" id="proteindays"></div>
+            <a href="#">See Fuel →</a>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+</div>
+
+<nav class="tabbar">
+  <a class="on" href="#"><svg><use href="#i-home"/></svg>Today</a>
+  <a href="#"><svg><use href="#i-dumbbell"/></svg>Train</a>
+  <a href="#"><div class="orb center"></div></a>
+  <a href="#"><svg><use href="#i-leaf"/></svg>Fuel</a>
+  <a href="#"><svg><use href="#i-user"/></svg>You</a>
+</nav>
+
+<button class="iconbtn theme" onclick="document.documentElement.dataset.theme = document.documentElement.dataset.theme==='dark'?'light':'dark'" title="Toggle theme"><svg><use href="#i-sun"/></svg></button>
+
+<script>
+// Segmented arc gauge (rounded bars along a semicircle) — matches reference style
+(function gauge() {
+  const svg = document.getElementById('gauge'), value = 89, n = 26, cx = 160, cy = 160, r1 = 104, r2 = 146;
+  const on = Math.round(n * value / 100);
+  let html = '';
+  for (let i = 0; i < n; i++) {
+    const a = Math.PI + (Math.PI * (i + 0.5)) / n;
+    const x1 = cx + r1 * Math.cos(a), y1 = cy + r1 * Math.sin(a), x2 = cx + r2 * Math.cos(a), y2 = cy + r2 * Math.sin(a);
+    const lit = i < on;
+    html += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${lit ? 'var(--accent)' : 'var(--track)'}" stroke-width="11" stroke-linecap="round" style="opacity:0;animation:seg .5s ${i * 28}ms forwards"/>`;
+  }
+  svg.innerHTML = `<style>@keyframes seg{to{opacity:1}}</style>` + html;
+})();
+// Sleep mini bars (7 nights)
+document.getElementById('sleepbars').innerHTML = [6.2,6.8,7.1,5.9,7.6,6.9,7.4].map((h,i,a)=>`<i class="${i===a.length-1?'today':'on'}" style="height:${(h/8)*100}%;opacity:${i===a.length-1?1:.45}"></i>`).join('');
+// Calories segmented bar
+document.getElementById('calbar').innerHTML = Array.from({length: 24}, (_, i) => `<i class="${i < Math.round(24*1610/2300) ? 'on' : ''}"></i>`).join('');
+// Water dots (8 glasses)
+document.getElementById('water').innerHTML = Array.from({length: 8}, (_, i) => `<i class="${i < 6 ? 'on' : ''}"></i>`).join('');
+// Week chart (this week vs last)
+const days = ['M','T','W','T','F','S','S'], mins = [55, 0, 48, 52, 0, 0, 0], last = [40, 35, 0, 45, 30, 0, 0], today = 0;
+document.getElementById('weekchart').innerHTML = days.map((d, i) => {
+  const h = Math.max(mins[i], 4), lh = Math.max(last[i], 4);
+  return `<div class="col ${i===today?'today':''}"><div class="bar" style="height:${(Math.max(h,lh)/60)*100}%"><b style="height:${(mins[i]/Math.max(h,lh))*100}%"></b></div><span class="d">${d}</span></div>`;
+}).join('');
+// Protein mini
+document.getElementById('proteindays').innerHTML = [1,1,0,1,1,0,1].map(v=>`<i style="width:12px;height:${v?28:12}px;border-radius:4px;background:${v?'var(--accent)':'var(--track)'}"></i>`).join('');
+</script>
+</body>
+</html>
