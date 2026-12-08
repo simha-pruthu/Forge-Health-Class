@@ -29,8 +29,8 @@ interface MusicTrack {
 
 function trackList(value: unknown): MusicTrack[] {
   if (!value || typeof value !== "object") return []
-  const raw = value as { tracks?: unknown[]; recommendations?: unknown[] }
-  const items = Array.isArray(raw.tracks) ? raw.tracks : raw.recommendations
+  const raw = value as { tracks?: unknown[]; recommendations?: unknown[]; songs?: unknown[] }
+  const items = Array.isArray(raw.tracks) ? raw.tracks : Array.isArray(raw.songs) ? raw.songs : raw.recommendations
   if (!Array.isArray(items)) return []
   return items.flatMap((item, index) => {
     if (!item || typeof item !== "object") return []
@@ -89,7 +89,7 @@ function MusicSheet({ initialPrompt }: { initialPrompt: string }) {
     if (!description.trim()) return
     setLoading(true); setUnavailable(false); stop()
     try {
-      const response = await fetch("/api/ai/music", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ vibe: description.trim(), description: description.trim() }) })
+      const response = await fetch("/api/ai/music", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ prompt: description.trim() }) })
       if (!response.ok) throw new Error()
       const data: unknown = await response.json()
       const result = trackList(data)
@@ -157,7 +157,7 @@ function MealTextSheet({ initialPrompt, onSaved }: { initialPrompt: string; onSa
       const meal = (data.meal && typeof data.meal === "object" ? data.meal : data) as Record<string, unknown>
       const nutrition = (meal.nutrition && typeof meal.nutrition === "object" ? meal.nutrition : meal) as Record<string, unknown>
       const name = String(meal.name ?? meal.title ?? description.trim())
-      setResult({ name, calories: Number(nutrition.calories ?? nutrition.kcal ?? 0), proteinG: Number(nutrition.proteinG ?? nutrition.protein ?? 0), carbsG: Number(nutrition.carbsG ?? nutrition.carbs ?? 0), fatG: Number(nutrition.fatG ?? nutrition.fat ?? 0) })
+      setResult({ name, calories: Number(nutrition.calories ?? nutrition.kcal ?? 0), proteinG: Number(nutrition.proteinG ?? nutrition.protein ?? nutrition.protein_g ?? 0), carbsG: Number(nutrition.carbsG ?? nutrition.carbs ?? nutrition.carbs_g ?? 0), fatG: Number(nutrition.fatG ?? nutrition.fat ?? nutrition.fat_g ?? 0) })
     } catch { setUnavailable(true); setResult(null) }
     finally { setLoading(false) }
   }
