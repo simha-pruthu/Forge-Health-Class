@@ -12,6 +12,7 @@ if (!TEST_EMAIL || !TEST_PASSWORD) {
  *  otherwise). */
 export async function signInDev(page: Page) {
   await page.goto("/login")
+  await page.getByText("Developer sign-in").click()
   await page.locator("#dev-email").fill(TEST_EMAIL)
   await page.locator("#dev-password").fill(TEST_PASSWORD)
   await page.getByRole("button", { name: "Sign in (dev)" }).click()
