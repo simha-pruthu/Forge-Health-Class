@@ -9,6 +9,7 @@ import { ForgeGate } from "@/components/forge-gate"
 import { useTodayNumbers, SegmentGauge, SegmentBar, MiniBars, DotMeter, WaveSpark, CompareBars, AIOrb, InsightRow, SubScore, HeroPanel, Segmented } from "@/components/viz"
 import { useAskForge } from "@/lib/ask-forge/context"
 import { kgToLb } from "@/lib/parsers/units"
+import { formatCalories, formatHrv, formatScore, formatSleepHours, formatWeight } from "@/lib/format"
 import { ProductTour } from "@/components/today/product-tour"
 import { AiUnavailableError, postAi } from "@/lib/ai/fetch-ai"
 import { readCachedOutlook, writeCachedOutlook } from "@/lib/ai/outlook-cache"
@@ -74,6 +75,12 @@ function TodayContent() {
   const weight = metric("weight"), weightDisplay = weight == null ? null : profile.units.weight === "lb" ? kgToLb(weight) : weight
   const calories = meals.reduce((s,m) => s + (m.calories ?? 0), 0), protein = meals.reduce((s,m) => s + (m.proteinG ?? 0), 0)
   const waterL = water / 1000, waterGoal = profile.waterGoalMl / 1000
+  const recoveryScore = recovery == null ? null : formatScore(recovery)
+  const recoveryBand = recoveryScore == null ? null : recoveryScore >= 67
+    ? { color: "var(--good)", status: "Ready to push", message: "A strong day to make progress." }
+    : recoveryScore >= 34
+      ? { color: "var(--warn)", status: "Take it steady", message: "Moderate recovery — keep today's session controlled." }
+      : { color: "var(--bad)", status: "Recover", message: "Low recovery — prioritize rest, mobility, or an easy day." }
   const selected = new Date(`${selectedDate}T12:00:00`)
   const date = selected.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })
   const planDayOffset = plan ? Math.floor((new Date(`${selectedDate}T12:00:00`).getTime() - new Date(`${plan.start}T12:00:00`).getTime()) / 86_400_000) : -1
@@ -87,7 +94,7 @@ function TodayContent() {
   const weekLogs = logs.workouts.filter(w => w.date >= monday() && w.date <= today())
   const minutes = weekLogs.reduce((s,w) => s + (w.minutes ?? 35), 0)
   const stepsBars = lastSeven(metrics, "sleep")
-  const sleepValue = sleep == null ? "—" : `${sleep.toFixed(1)}h`
+  const sleepValue = sleep == null ? "—" : formatSleepHours(sleep)
 
   return <div className="today-page">
     <header className="today-header">
@@ -96,12 +103,12 @@ function TodayContent() {
     </header>
 
     <div id="tour-today" className="today-grid">
-      <HeroPanel className="today-hero"><div className="today-cardhead"><div><span className="today-eyebrow">Your readiness</span><h2>Recovery</h2></div><span className="today-status" style={{ color: recovery == null ? "var(--text-3)" : recovery >= 67 ? "var(--good)" : recovery >= 34 ? "var(--warn)" : "var(--bad)" }}>{recovery == null ? "No data" : recovery >= 67 ? "Ready to push" : recovery >= 34 ? "Take it steady" : "Recover"}</span></div>
-        <Link href="/metric/recovery" className="today-gauge-link" aria-label="View recovery details"><SegmentGauge value={recovery} size={270}/></Link><div className="today-score-label">{recovery == null ? "Connect a recovery source" : "A strong day to make progress"}</div>
-        <div className="today-subscores"><Link href="/metric/sleep"><SubScore label="Sleep" value={sleepValue} color="var(--sleep)"/></Link><Link href="/metric/load"><SubScore label="Load" value={load == null ? "—" : `${load}`} color="var(--accent)"/></Link><Link href="/metric/hrv"><SubScore label="HRV" value={metric("hrv") == null ? "—" : `${metric("hrv")} ms`} color="var(--water)"/></Link></div>
+      <HeroPanel className="today-hero"><div className="today-cardhead"><div><span className="today-eyebrow">Your readiness</span><h2>Recovery</h2></div><span className="today-status" style={{ color: recoveryBand?.color ?? "var(--text-3)" }}>{recoveryBand?.status ?? "No data"}</span></div>
+        <Link href="/metric/recovery" className="today-gauge-link" aria-label="View recovery details"><SegmentGauge value={recovery} size={270}/></Link><div className="today-score-label">{recoveryBand?.message ?? "Connect a recovery source"}</div>
+        <div className="today-subscores"><Link href="/metric/sleep"><SubScore label="Sleep" value={sleepValue} color="var(--sleep)"/></Link><Link href="/metric/load"><SubScore label="Load" value={load == null ? "—" : `${formatScore(load)}`} color="var(--accent)"/></Link><Link href="/metric/hrv"><SubScore label="HRV" value={metric("hrv") == null ? "—" : formatHrv(metric("hrv")!)} color="var(--water)"/></Link></div>
         <div data-testid="daily-outlook">
           {isToday && outlook && !outlookUnavailable && <InsightRow><>{outlook.headline}</></InsightRow>}
-          {!isToday && recovery != null && !aiUnavailable && <InsightRow><>{recovery}% recovered{sleep != null ? ` and ${sleep.toFixed(1)} h sleep` : ""} — ready for your next session.</></InsightRow>}
+          {!isToday && recoveryScore != null && !aiUnavailable && <InsightRow><>{recoveryScore}% recovered{sleep != null ? ` and ${formatSleepHours(sleep)} sleep` : ""} — ready for your next session.</></InsightRow>}
           {isToday && outlook?.suggestLighter && <Button variant="outline" size="sm" className="today-swap-lighter" onClick={swapToday} disabled={swapped}>{swapped ? "Swapped to a lighter session" : "Swap to a lighter session"}</Button>}
           {aiUnavailable && <div className="today-ai-unavailable"><Sparkles size={16}/><span>AI isn’t connected yet — your recovery data and plan are still here.</span></div>}
         </div>
@@ -113,9 +120,9 @@ function TodayContent() {
       </HeroPanel>
       <HeroPanel id="tour-ask-forge" className="today-ask"><AIOrb size={84}/><h2>Ask Forge</h2><p>Questions about your recovery, training or food.</p><button onClick={() => setOpen(true)} className="today-prompt"><Sparkles size={15}/>Why should I focus today?</button><button onClick={() => setOpen(true)} className="today-prompt"><Sparkles size={15}/>Help me plan my week</button><button onClick={() => setOpen(true)} className="today-prompt"><Sparkles size={15}/>Am I eating enough protein?</button><button onClick={() => setOpen(true)} className="today-ask-open">Ask Forge a question <ArrowRight size={15}/></button><button className="today-music-button" onClick={() => openAction("music", "")}><span className="today-music-icon"><Music2 size={17}/></span><span><b>Workout music</b><small>Make a mix for today</small></span><ArrowRight size={15}/></button></HeroPanel>
       <HeroPanel className="today-tile"><div className="today-tile-top"><span className="today-metric-icon sleep"><Moon/></span><span className="today-chip">Last 7 nights</span></div><MiniBars values={stepsBars}/><div className="today-tile-value"><strong>{sleepValue}</strong><span>Sleep</span></div><Link href="/metric/sleep" className="today-tile-link" aria-label="View sleep details"/></HeroPanel>
-      <HeroPanel className="today-tile"><div className="today-tile-top"><span className="today-metric-icon cal"><Flame/></span><span className="today-caption">{calories.toLocaleString()} / 2,300</span></div><SegmentBar value={calories} total={2300} color="var(--cal)"/><div className="today-tile-value"><strong>{calories.toLocaleString()}<small>kcal</small></strong><span>Calories</span></div><Link href="/metric/calories" className="today-tile-link" aria-label="View calorie details"/></HeroPanel>
+      <HeroPanel className="today-tile"><div className="today-tile-top"><span className="today-metric-icon cal"><Flame/></span><span className="today-caption">{formatCalories(calories)} / 2,300</span></div><SegmentBar value={calories} total={2300} color="var(--cal)"/><div className="today-tile-value"><strong>{formatCalories(calories)}<small>kcal</small></strong><span>Calories</span></div><Link href="/metric/calories" className="today-tile-link" aria-label="View calorie details"/></HeroPanel>
       <HeroPanel className="today-tile"><div className="today-tile-top"><span className="today-metric-icon water"><Droplets/></span><Link href="/metric/water" className="today-icon-small" aria-label="View water details"><Plus size={16}/></Link></div><DotMeter value={Math.min(8, Math.round(waterL / Math.max(waterGoal, 1) * 8))}/><div className="today-tile-value"><strong>{waterL.toFixed(1)}<small>/ {waterGoal.toFixed(1)} L</small></strong><span>Water</span></div><Link href="/metric/water" className="today-tile-link" aria-label="View water details"/></HeroPanel>
-      <HeroPanel className="today-tile"><div className="today-tile-top"><span className="today-metric-icon steps"><Weight/></span><span className="today-chip">{profile.goal ? `Goal ${profile.units.weight === "lb" ? kgToLb(profile.goal.target).toFixed(1) : profile.goal.target.toFixed(1)} ${profile.units.weight}` : "Body trend"}</span></div><WaveSpark values={lastSeven(metrics,"weight")}/><div className="today-tile-value"><strong>{weightDisplay == null ? "—" : weightDisplay.toFixed(1)}<small>{profile.units.weight}</small></strong><span>Weight</span></div><Link href="/metric/weight" className="today-tile-link" aria-label="View weight details"/></HeroPanel>
+      <HeroPanel className="today-tile"><div className="today-tile-top"><span className="today-metric-icon steps"><Weight/></span><span className="today-chip">{profile.goal ? `Goal ${formatWeight(profile.units.weight === "lb" ? kgToLb(profile.goal.target) : profile.goal.target)} ${profile.units.weight}` : "Body trend"}</span></div><WaveSpark values={lastSeven(metrics,"weight")}/><div className="today-tile-value"><strong>{weightDisplay == null ? "—" : formatWeight(weightDisplay)}<small>{profile.units.weight}</small></strong><span>Weight</span></div><Link href="/metric/weight" className="today-tile-link" aria-label="View weight details"/></HeroPanel>
       <HeroPanel className="today-week"><div className="today-cardhead"><h2>This week</h2><Segmented values={["Workouts","Time","Volume"]} value={period} onChange={setPeriod}/></div><div className="today-week-stats"><div><strong>{weekLogs.length}<small> / 4</small></strong><span>Sessions</span></div><div><strong>{Math.floor(minutes/60)}h {minutes%60}<small> min</small></strong><span>Active time</span></div><div><strong>{plan?.weeks ?? 0}<small> week plan</small></strong><span>Training plan</span></div></div><div className="today-week-bars">{Array.from({length:7},(_,i)=>{const d=(i+1)%7, dateObj=new Date();dateObj.setDate(dateObj.getDate()-((dateObj.getDay()+6)%7)+i);const day=dateObj.toLocaleDateString("en-US",{weekday:"short"});const n=weekLogs.filter(w=>new Date(`${w.date}T12:00:00`).getDay()===d).length;return <div key={i}><i style={{height:`${Math.max(8,n*25)}%`}}/><span>{day[0]}</span></div>})}</div><div className="today-legend"><span><i/>This week</span><span><i/>Last week</span></div></HeroPanel>
       <HeroPanel className="today-highlights"><div className="today-cardhead"><h2>Highlights</h2><Link href="/progress">See all <ArrowRight size={15}/></Link></div><div className="today-highlight"><p>You slept <b>{sleep == null ? "—" : `${sleep.toFixed(1)} hours`}</b> last night.</p><CompareBars current={sleep ?? 0} previous={7} color="var(--sleep)"/><button onClick={() => setOpen(true)}>Ask Forge why →</button></div><div className="today-highlight"><p>You’ve logged <b>{meals.length} meals</b> today.</p><CompareBars current={protein} previous={100} color="var(--accent)"/><Link href="/fuel">See Fuel →</Link></div></HeroPanel>
     </div>

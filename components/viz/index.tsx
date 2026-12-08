@@ -4,12 +4,14 @@ import * as React from "react"
 import { ArrowDownRight, ArrowUpRight, Sparkles } from "lucide-react"
 import { useForge } from "@/lib/store/context"
 import { useAskForge } from "@/lib/ask-forge/context"
+import { formatScore } from "@/lib/format"
 
 export function SegmentGauge({ value, label = "Recovery", color = "var(--accent)", size = 320, centerValue, centerUnit = "%" }: { value: number | null; label?: string; color?: string; size?: number; centerValue?: string | number; centerUnit?: string }) {
-  const count = 26, on = value == null ? 0 : Math.round(count * value / 100)
-  return <div className="viz-gauge" style={{ width: size, maxWidth: "100%" }}><svg viewBox="0 0 320 180" role="img" aria-label={`${label}: ${value ?? "unavailable"}`}>
+  const score = value == null ? null : formatScore(value)
+  const count = 26, on = score == null ? 0 : Math.round(count * score / 100)
+  return <div className="viz-gauge" style={{ width: size, maxWidth: "100%" }}><svg viewBox="0 0 320 180" role="img" aria-label={`${label}: ${score ?? "unavailable"}`}>
     {Array.from({ length: count }, (_, i) => { const a = Math.PI + (Math.PI * (i + .5)) / count, x1 = 160 + 104 * Math.cos(a), y1 = 160 + 104 * Math.sin(a), x2 = 160 + 146 * Math.cos(a), y2 = 160 + 146 * Math.sin(a); return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={i < on ? color : "var(--track)"} strokeWidth="11" strokeLinecap="round" /> })}
-  </svg><div className="viz-gauge-center"><strong>{centerValue ?? (value == null ? "—" : value)}<small>{centerValue == null ? (value == null ? "" : "%") : centerUnit}</small></strong><span>{label}</span></div></div>
+  </svg><div className="viz-gauge-center"><strong>{centerValue ?? (score == null ? "—" : score)}<small>{centerValue == null ? (score == null ? "" : "%") : centerUnit}</small></strong><span>{label}</span></div></div>
 }
 export function SegmentBar({ value, total = 100, count = 24, color = "var(--accent)" }: { value: number; total?: number; count?: number; color?: string }) { const filled = Math.round(count * value / Math.max(total, 1)); return <div className="viz-segbar">{Array.from({ length: count }, (_, i) => <i key={i} style={{ background: i < filled ? color : "var(--track)" }} />)}</div> }
 export function MiniBars({ values, color = "var(--sleep)" }: { values: number[]; color?: string }) { const max = Math.max(1, ...values); return <div className="viz-minibars">{values.map((v, i) => <i key={i} style={{ height: `${Math.max(8, v / max * 100)}%`, background: color, opacity: i === values.length - 1 ? 1 : .42 }} />)}</div> }
