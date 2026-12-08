@@ -13,6 +13,8 @@ import { AskForgeProvider } from "@/lib/ask-forge/context";
 import { AskForgeDrawer } from "@/components/ask-forge/ask-forge-drawer";
 import { ForgeActionSheets } from "@/components/suggestions/forge-action-sheets";
 import { ForgeActionsProvider } from "@/lib/forge-actions/context";
+import { MusicPlayerProvider } from "@/lib/music/player-context";
+import { MiniPlayer } from "@/components/music/mini-player";
 
 const manrope = Manrope({
   variable: "--font-manrope",
@@ -41,13 +43,16 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           <ForgeProvider initialUser={user}>
             <AskForgeProvider>
               <ForgeActionsProvider>
-                <TooltipProvider>
-                  <AppShell>{children}</AppShell>
-                  <CommandPalette />
-                  <AskForgeDrawer />
-                  <ForgeActionSheets />
-                  <Toaster position="bottom-center" duration={4000} />
-                </TooltipProvider>
+                <MusicPlayerProvider>
+                  <TooltipProvider>
+                    <AppShell>{children}</AppShell>
+                    <CommandPalette />
+                    <AskForgeDrawer />
+                    <ForgeActionSheets />
+                    <MiniPlayer />
+                    <Toaster position="bottom-center" duration={4000} />
+                  </TooltipProvider>
+                </MusicPlayerProvider>
               </ForgeActionsProvider>
             </AskForgeProvider>
           </ForgeProvider>

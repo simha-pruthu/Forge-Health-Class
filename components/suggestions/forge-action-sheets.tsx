@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
+import { toast } from "sonner"
 import { ExternalLink, Music2, Pause, Play, ThumbsDown, ThumbsUp } from "lucide-react"
 
 import { AIUnavailable } from "@/components/forged"
@@ -14,42 +15,9 @@ import { useForge, useForgeMaybe } from "@/lib/store/context"
 import { useForgeActions } from "@/lib/forge-actions/context"
 import { computeRecovery } from "@/lib/recovery"
 import { today } from "@/lib/today"
-
-interface MusicTrack {
-  id: string
-  title: string
-  artist: string
-  artwork?: string
-  previewUrl?: string
-  reason: string
-  energy: number
-  youtubeUrl?: string
-  appleMusicUrl?: string
-}
-
-function trackList(value: unknown): MusicTrack[] {
-  if (!value || typeof value !== "object") return []
-  const raw = value as { tracks?: unknown[]; recommendations?: unknown[]; songs?: unknown[] }
-  const items = Array.isArray(raw.tracks) ? raw.tracks : Array.isArray(raw.songs) ? raw.songs : raw.recommendations
-  if (!Array.isArray(items)) return []
-  return items.flatMap((item, index) => {
-    if (!item || typeof item !== "object") return []
-    const row = item as Record<string, unknown>
-    const title = row.title ?? row.name
-    const artist = row.artist ?? row.artistName ?? row.artist_name
-    if (typeof title !== "string" || typeof artist !== "string") return []
-    const energy = Number(row.energy ?? row.energyLevel ?? 3)
-    return [{
-      id: String(row.id ?? `${title}-${index}`), title, artist,
-      artwork: typeof row.artwork === "string" ? row.artwork : typeof row.artworkUrl === "string" ? row.artworkUrl : typeof row.artwork_url === "string" ? row.artwork_url : undefined,
-      previewUrl: typeof row.previewUrl === "string" ? row.previewUrl : typeof row.preview_url === "string" ? row.preview_url : undefined,
-      reason: typeof row.reason === "string" ? row.reason : "Picked for your workout vibe.",
-      energy: Math.max(1, Math.min(5, Math.round(energy))),
-      youtubeUrl: typeof row.youtubeUrl === "string" ? row.youtubeUrl : typeof row.youtube_url === "string" ? row.youtube_url : undefined,
-      appleMusicUrl: typeof row.appleMusicUrl === "string" ? row.appleMusicUrl : typeof row.apple_music_url === "string" ? row.apple_music_url : undefined,
-    }]
-  })
-}
+import { AiUnavailableError, postAi } from "@/lib/ai/fetch-ai"
+import { trackList, type MusicTrack } from "@/lib/ai/music-track"
+import { useMusicPlayer } from "@/lib/music/player-context"
 
 export function ForgeActionSheets() {
   const { request, closeAction } = useForgeActions()
@@ -69,56 +37,44 @@ export function ForgeActionSheets() {
 }
 
 function MusicSheet({ initialPrompt }: { initialPrompt: string }) {
+  const player = useMusicPlayer()
   const [vibe, setVibe] = React.useState(initialPrompt)
-  const [tracks, setTracks] = React.useState<MusicTrack[]>([])
+  // Reopening the sheet from the mini player should show the mix already playing, not an
+  // empty form -- seed from the shared queue instead of always starting blank.
+  const [tracks, setTracks] = React.useState<MusicTrack[]>(player.queue)
   const [loading, setLoading] = React.useState(false)
   const [unavailable, setUnavailable] = React.useState(false)
-  const [playing, setPlaying] = React.useState<string | null>(null)
-  const audio = React.useRef<HTMLAudioElement | null>(null)
-  const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  const stop = React.useCallback(() => {
-    if (timer.current) clearTimeout(timer.current)
-    audio.current?.pause()
-    audio.current = null
-    setPlaying(null)
-  }, [])
-  React.useEffect(() => () => stop(), [stop])
 
   const makeMix = async (description = vibe) => {
     if (!description.trim()) return
-    setLoading(true); setUnavailable(false); stop()
+    setLoading(true); setUnavailable(false)
     try {
-      const response = await fetch("/api/ai/music", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ prompt: description.trim() }) })
-      if (!response.ok) throw new Error()
-      const data: unknown = await response.json()
+      const data = await postAi<unknown>("/api/ai/music", { prompt: description.trim() })
       const result = trackList(data)
-      if (!result.length) throw new Error()
+      if (!result.length) throw new Error("Vibe DJ couldn't find any matching tracks.")
       setTracks(result)
-    } catch {
-      setUnavailable(true); setTracks([])
+      player.setQueue(result)
+    } catch (error) {
+      if (error instanceof AiUnavailableError) { setUnavailable(true); setTracks([]); return }
+      toast.error(error instanceof Error ? error.message : "Something went wrong.")
+      setTracks([])
     } finally { setLoading(false) }
   }
 
-  const togglePreview = async (track: MusicTrack) => {
-    if (playing === track.id) { stop(); return }
-    stop()
-    if (!track.previewUrl) { setUnavailable(true); return }
-    try {
-      const player = new Audio(track.previewUrl)
-      audio.current = player
-      await player.play()
-      setPlaying(track.id)
-      timer.current = setTimeout(stop, 30_000)
-      player.onended = stop
-    } catch { setUnavailable(true) }
+  const togglePreview = (track: MusicTrack) => {
+    if (player.current?.id === track.id) { player.togglePlay(); return }
+    const indexInQueue = player.queue.findIndex((t) => t.id === track.id)
+    if (indexInQueue === -1) { toast.error("No preview available for this track."); return }
+    player.playAt(indexInQueue)
   }
 
   const feedback = async (track: MusicTrack, rating: "up" | "down") => {
     try {
-      const response = await fetch("/api/ai/music/feedback", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ trackId: track.id, title: track.title, artist: track.artist, vibe, rating, feedback: rating }) })
-      if (!response.ok) throw new Error()
-    } catch { setUnavailable(true) }
+      await postAi<{ ok: true }>("/api/ai/music/feedback", { title: track.title, artist: track.artist, liked: rating === "up" })
+    } catch (error) {
+      if (error instanceof AiUnavailableError) { toast.error("AI is not connected yet."); return }
+      toast.error(error instanceof Error ? error.message : "Could not save your feedback.")
+    }
   }
 
   const vibeIdeas = ["Focused strength", "Upbeat cardio", "Calm warm-up", "High-energy intervals"]
@@ -129,13 +85,17 @@ function MusicSheet({ initialPrompt }: { initialPrompt: string }) {
       <div className="forge-vibe-input"><Input id="vibe-description" value={vibe} onChange={(event) => setVibe(event.target.value)} placeholder="e.g. steady, focused, no lyrics" maxLength={180}/><Button onClick={() => void makeMix()} disabled={loading || !vibe.trim()}>{loading ? "Finding tracks…" : "Make my mix"}</Button></div>
       <div className="forge-vibe-chips">{vibeIdeas.map((idea) => <button type="button" key={idea} onClick={() => { setVibe(idea); void makeMix(idea) }}>{idea}</button>)}</div>
       {unavailable && <AIUnavailable fallbackTitle="Vibe DJ is unavailable"><p>Try again later, or choose music in your usual player.</p></AIUnavailable>}
-      {tracks.length > 0 && <div className="forge-track-list">{tracks.map((track) => <article className="forge-track" key={track.id}>
-        {track.artwork ? <div className="forge-track-art" role="img" aria-label={`${track.title} artwork`} style={{ backgroundImage: `url("${track.artwork.replaceAll('"', '')}")` }}/> : <div className="forge-track-art"><Music2 size={20}/></div>}
-        <div className="forge-track-info"><b>{track.title}</b><span>{track.artist}</span><small>{track.reason}</small><span className="forge-energy" aria-label={`Energy ${track.energy} of 5`}>{[1,2,3,4,5].map((dot) => <i key={dot} className={dot <= track.energy ? "on" : ""}/>)}</span>
-          <div className="forge-track-links"><a href={track.youtubeUrl ?? `https://www.youtube.com/results?search_query=${encodeURIComponent(`${track.title} ${track.artist}`)}`} target="_blank" rel="noreferrer">YouTube <ExternalLink size={12}/></a><a href={track.appleMusicUrl ?? `https://music.apple.com/us/search?term=${encodeURIComponent(`${track.title} ${track.artist}`)}`} target="_blank" rel="noreferrer">Apple Music <ExternalLink size={12}/></a></div>
-        </div>
-        <div className="forge-track-actions"><button type="button" aria-label={playing === track.id ? "Pause preview" : "Play 30 second preview"} onClick={() => void togglePreview(track)}>{playing === track.id ? <Pause size={17}/> : <Play size={17}/>}</button><button type="button" aria-label="Like track" onClick={() => void feedback(track,"up")}><ThumbsUp size={15}/></button><button type="button" aria-label="Dislike track" onClick={() => void feedback(track,"down")}><ThumbsDown size={15}/></button></div>
-      </article>)}</div>}
+      {tracks.length > 0 && <div className="forge-track-list">{tracks.map((track) => {
+        const isCurrent = player.current?.id === track.id
+        const isPlayingThis = isCurrent && player.isPlaying
+        return <article className={`forge-track${isCurrent ? " forge-track-active" : ""}`} key={track.id}>
+          {track.artwork ? <div className="forge-track-art" role="img" aria-label={`${track.title} artwork`} style={{ backgroundImage: `url("${track.artwork.replaceAll('"', '')}")` }}/> : <div className="forge-track-art"><Music2 size={20}/></div>}
+          <div className="forge-track-info"><b>{track.title}</b><span>{track.artist}</span><small>{track.reason}</small><span className="forge-energy" aria-label={`Energy ${track.energy} of 5`}>{[1,2,3,4,5].map((dot) => <i key={dot} className={dot <= track.energy ? "on" : ""}/>)}</span>
+            <div className="forge-track-links"><span className="forge-preview-label">{track.previewUrl ? "30s preview" : "No preview"}</span><a href={track.youtubeUrl ?? `https://www.youtube.com/results?search_query=${encodeURIComponent(`${track.title} ${track.artist}`)}`} target="_blank" rel="noreferrer">Open full song <ExternalLink size={12}/></a></div>
+          </div>
+          <div className="forge-track-actions"><button type="button" aria-label={isPlayingThis ? "Pause preview" : "Play 30 second preview"} onClick={() => togglePreview(track)}>{isPlayingThis ? <Pause size={17}/> : <Play size={17}/>}</button><button type="button" aria-label="Like track" onClick={() => void feedback(track,"up")}><ThumbsUp size={15}/></button><button type="button" aria-label="Dislike track" onClick={() => void feedback(track,"down")}><ThumbsDown size={15}/></button></div>
+        </article>
+      })}</div>}
     </div>
   </>
 }
@@ -151,14 +111,16 @@ function MealTextSheet({ initialPrompt, onSaved }: { initialPrompt: string; onSa
     if (!description.trim()) return
     setLoading(true); setUnavailable(false)
     try {
-      const response = await fetch("/api/ai/meal-text", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ description: description.trim(), text: description.trim() }) })
-      if (!response.ok) throw new Error()
-      const data = await response.json() as Record<string, unknown>
+      const data = await postAi<Record<string, unknown>>("/api/ai/meal-text", { description: description.trim() })
       const meal = (data.meal && typeof data.meal === "object" ? data.meal : data) as Record<string, unknown>
       const nutrition = (meal.nutrition && typeof meal.nutrition === "object" ? meal.nutrition : meal) as Record<string, unknown>
       const name = String(meal.name ?? meal.title ?? description.trim())
       setResult({ name, calories: Number(nutrition.calories ?? nutrition.kcal ?? 0), proteinG: Number(nutrition.proteinG ?? nutrition.protein ?? nutrition.protein_g ?? 0), carbsG: Number(nutrition.carbsG ?? nutrition.carbs ?? nutrition.carbs_g ?? 0), fatG: Number(nutrition.fatG ?? nutrition.fat ?? nutrition.fat_g ?? 0) })
-    } catch { setUnavailable(true); setResult(null) }
+    } catch (error) {
+      setResult(null)
+      if (error instanceof AiUnavailableError) { setUnavailable(true); return }
+      toast.error(error instanceof Error ? error.message : "Something went wrong.")
+    }
     finally { setLoading(false) }
   }
   const update = (key: keyof NonNullable<typeof result>, value: string) => setResult((current) => current ? { ...current, [key]: key === "name" ? value : Number(value) || 0 } : current)
