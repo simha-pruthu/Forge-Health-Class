@@ -55,6 +55,8 @@ function TodayContent() {
     }
   }, [])
   React.useEffect(() => {
+    // Loads (or reuses today's cached) outlook once the signed-in user is known.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (user && isToday) void loadOutlook(user.id)
   }, [user, isToday, loadOutlook])
   const swapToday = () => {
