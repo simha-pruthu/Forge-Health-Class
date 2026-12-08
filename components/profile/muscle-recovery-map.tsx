@@ -75,7 +75,7 @@ export function MuscleRecoveryMap() {
           type={view}
           data={data}
           highlightedColors={recoveryBucketColors}
-          bodyColor={recoveryBucketColors[0]}
+          bodyColor="var(--surface-3)"
           onClick={onClick}
           style={{ width: "14rem" }}
         />
