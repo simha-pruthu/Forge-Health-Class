@@ -71,13 +71,14 @@ export function computeRecovery(workouts: RecoveryWorkout[], now: Date = new Dat
   })
 }
 
-/** 1 (freshest) - 5 (most fatigued), for react-body-highlighter's frequency-bucketed colors. */
+/** 1 (freshest) - 4 (most fatigued), for react-body-highlighter's frequency-bucketed colors. */
 export function recoveryBucket(recoveryPct: number): number {
-  if (recoveryPct >= 80) return 1
-  if (recoveryPct >= 60) return 2
-  if (recoveryPct >= 40) return 3
-  if (recoveryPct >= 20) return 4
-  return 5
+  if (recoveryPct >= 75) return 1
+  if (recoveryPct >= 50) return 2
+  if (recoveryPct >= 25) return 3
+  return 4
 }
 
-export const recoveryBucketColors = ["#22c55e", "#84cc16", "#f59e0b", "#f97316", "#ef4444"]
+/** The theme's muted semantic scale (fresh = accent, then the warn/bad recovery colors),
+ *  not react-body-highlighter's neon defaults. */
+export const recoveryBucketColors = ["#B6E06A", "#E3B341", "#E8A25B", "#E2725B"]

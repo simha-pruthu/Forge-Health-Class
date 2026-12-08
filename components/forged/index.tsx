@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { recoveryBucketColors } from "@/lib/recovery"
 
 const metricColors: Record<string, string> = {
   recovery: "var(--recovery-high)", sleep: "var(--metric-sleep)", load: "var(--metric-load)",
@@ -124,7 +125,7 @@ export function RecoveryBody({ onSelect }: { onSelect?: (muscle: string) => void
     { name: "shoulders", muscles: ["front-deltoids", "back-deltoids"], frequency: 2 },
   ]
   const handleSelect = (stats: IMuscleStats) => onSelect?.(stats.muscle)
-  const colors = ["#22c55e", "#84cc16", "#eab308", "#f97316", "#ef4444"]
+  const colors = recoveryBucketColors
   return <Card><CardHeader className="flex-row items-center justify-between"><CardTitle>Muscle recovery</CardTitle><div className="flex rounded-full bg-surface-2 p-1">{(["anterior", "posterior"] as const).map((side) => <button key={side} type="button" onClick={() => setView(side)} className={`min-h-9 rounded-full px-3 text-xs capitalize ${view === side ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}>{side === "anterior" ? "Front" : "Back"}</button>)}</div></CardHeader><CardContent><div className="flex justify-center"><BodyMap type={view} data={data} highlightedColors={colors} bodyColor="var(--surface-2)" onClick={handleSelect} style={{ width: "12rem", maxWidth: "100%" }} /></div><div className="mt-3 flex flex-wrap justify-center gap-3 text-xs text-muted-foreground"><span className="inline-flex items-center gap-1"><i className="size-2.5 rounded-full bg-[var(--recovery-high)]" />Fresh</span><span className="inline-flex items-center gap-1"><i className="size-2.5 rounded-full bg-[var(--recovery-mid)]" />Recovering</span><span className="inline-flex items-center gap-1"><i className="size-2.5 rounded-full bg-[var(--recovery-low)]" />Fatigued</span></div></CardContent></Card>
 }
 

@@ -23,7 +23,7 @@ describe("computeRecovery", () => {
     expect(byMuscle.quadriceps.recoveryPct).toBeLessThan(40)
     expect(byMuscle.gluteal.recoveryPct).toBeLessThan(40)
     expect(byMuscle.hamstring.recoveryPct).toBeLessThan(40)
-    expect(recoveryBucket(byMuscle.quadriceps.recoveryPct)).toBeGreaterThanOrEqual(4)
+    expect(recoveryBucket(byMuscle.quadriceps.recoveryPct)).toBeGreaterThanOrEqual(3)
 
     // An untouched muscle (e.g. biceps) stays fresh.
     expect(byMuscle.biceps.recoveryPct).toBe(100)
@@ -55,12 +55,14 @@ describe("computeRecovery", () => {
 })
 
 describe("recoveryBucket", () => {
-  it("maps recovery percent to a 1 (fresh) - 5 (fatigued) bucket", () => {
+  it("maps recovery percent to a 1 (fresh) - 4 (fatigued) bucket", () => {
     expect(recoveryBucket(100)).toBe(1)
-    expect(recoveryBucket(85)).toBe(1)
-    expect(recoveryBucket(65)).toBe(2)
-    expect(recoveryBucket(45)).toBe(3)
-    expect(recoveryBucket(25)).toBe(4)
-    expect(recoveryBucket(5)).toBe(5)
+    expect(recoveryBucket(80)).toBe(1)
+    expect(recoveryBucket(74)).toBe(2)
+    expect(recoveryBucket(50)).toBe(2)
+    expect(recoveryBucket(49)).toBe(3)
+    expect(recoveryBucket(25)).toBe(3)
+    expect(recoveryBucket(24)).toBe(4)
+    expect(recoveryBucket(0)).toBe(4)
   })
 })
