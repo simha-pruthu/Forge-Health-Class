@@ -17,6 +17,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 import { AiUnavailableError, postAi } from "@/lib/ai/fetch-ai"
+import { markMealVisionUnsupported, mealVisionKnownUnsupported } from "@/lib/ai/meal-vision-status"
 import type { MealEstimate } from "@/lib/ai/meal-schema"
 import { downscalePhoto } from "@/lib/photo"
 import { useForge } from "@/lib/store/context"
@@ -36,6 +37,7 @@ export function SnapAMeal() {
   const fileInput = React.useRef<HTMLInputElement>(null)
   const [loading, setLoading] = React.useState(false)
   const [unavailable, setUnavailable] = React.useState(false)
+  const [hidden, setHidden] = React.useState(() => mealVisionKnownUnsupported())
   const [estimate, setEstimate] = React.useState<MealEstimate | null>(null)
   const [open, setOpen] = React.useState(false)
 
@@ -46,7 +48,12 @@ export function SnapAMeal() {
     try {
       const downscaled = await downscalePhoto(file)
       const dataUrl = await blobToDataUrl(downscaled)
-      const result = await postAi<MealEstimate>("/api/ai/meal", { imageDataUrl: dataUrl })
+      const result = await postAi<MealEstimate | { unsupported: true }>("/api/ai/meal", { imageDataUrl: dataUrl })
+      if ("unsupported" in result) {
+        markMealVisionUnsupported()
+        setHidden(true)
+        return
+      }
       setEstimate(result)
       setOpen(true)
     } catch (error) {
@@ -57,6 +64,8 @@ export function SnapAMeal() {
       if (fileInput.current) fileInput.current.value = ""
     }
   }
+
+  if (hidden) return null
 
   const save = () => {
     if (!estimate) return

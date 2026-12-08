@@ -2,7 +2,6 @@
 
 import * as React from "react"
 
-import { SnapAMeal } from "@/components/fuel/snap-a-meal"
 import { LogHistory } from "@/components/log-history"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -14,14 +13,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { format } from "@/lib/parsers/units"
 import { useForge } from "@/lib/store/context"
 import { today } from "@/lib/today"
 
 const mealTypes = ["Breakfast", "Lunch", "Dinner", "Snack"]
 
-export function MealLogger() {
-  const { user, logs, addMeal, removeEntry } = useForge()
+export function MealLogger({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const { logs, addMeal, removeEntry } = useForge()
   const [date, setDate] = React.useState(today())
   const [name, setName] = React.useState("")
   const [mealType, setMealType] = React.useState(mealTypes[0])
@@ -35,64 +35,71 @@ export function MealLogger() {
 
   return (
     <div className="flex flex-col gap-4">
-      {user && <SnapAMeal />}
-      <form
-        className="grid gap-3 sm:grid-cols-2"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (!name.trim()) return
-          addMeal({
-            date,
-            name: name.trim(),
-            mealType,
-            calories: calories ? Number(calories) : undefined,
-            proteinG: protein ? Number(protein) : undefined,
-            carbsG: carbs ? Number(carbs) : undefined,
-            fatG: fat ? Number(fat) : undefined,
-          })
-          setName("")
-          setCalories("")
-          setProtein("")
-          setCarbs("")
-          setFat("")
-        }}
-      >
-        <Field label="Date">
-          <Input type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} required />
-        </Field>
-        <Field label="Meal type">
-          <Select value={mealType} onValueChange={(v) => v && setMealType(v)}>
-            <SelectTrigger className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {mealTypes.map((t) => (
-                <SelectItem key={t} value={t}>
-                  {t}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field label="Meal or food" className="sm:col-span-2">
-          <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={180} required />
-        </Field>
-        <Field label="Calories (kcal)">
-          <Input type="number" min={0} step={1} value={calories} onChange={(e) => setCalories(e.target.value)} />
-        </Field>
-        <Field label="Protein (g)">
-          <Input type="number" min={0} step={0.1} value={protein} onChange={(e) => setProtein(e.target.value)} />
-        </Field>
-        <Field label="Carbs (g)">
-          <Input type="number" min={0} step={0.1} value={carbs} onChange={(e) => setCarbs(e.target.value)} />
-        </Field>
-        <Field label="Fat (g)">
-          <Input type="number" min={0} step={0.1} value={fat} onChange={(e) => setFat(e.target.value)} />
-        </Field>
-        <Button type="submit" className="sm:col-span-2 sm:w-fit">
-          Save entry
-        </Button>
-      </form>
+      <Sheet open={open} onOpenChange={onOpenChange}>
+        <SheetContent side="bottom">
+          <SheetHeader>
+            <SheetTitle>Add a meal</SheetTitle>
+          </SheetHeader>
+          <form
+            className="grid gap-3 px-4 pb-4 sm:grid-cols-2"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (!name.trim()) return
+              addMeal({
+                date,
+                name: name.trim(),
+                mealType,
+                calories: calories ? Number(calories) : undefined,
+                proteinG: protein ? Number(protein) : undefined,
+                carbsG: carbs ? Number(carbs) : undefined,
+                fatG: fat ? Number(fat) : undefined,
+              })
+              setName("")
+              setCalories("")
+              setProtein("")
+              setCarbs("")
+              setFat("")
+              onOpenChange(false)
+            }}
+          >
+            <Field label="Date">
+              <Input type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} required />
+            </Field>
+            <Field label="Meal type">
+              <Select value={mealType} onValueChange={(v) => v && setMealType(v)}>
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {mealTypes.map((t) => (
+                    <SelectItem key={t} value={t}>
+                      {t}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field label="Meal or food" className="sm:col-span-2">
+              <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={180} required />
+            </Field>
+            <Field label="Calories (kcal)">
+              <Input type="number" min={0} step={1} value={calories} onChange={(e) => setCalories(e.target.value)} />
+            </Field>
+            <Field label="Protein (g)">
+              <Input type="number" min={0} step={0.1} value={protein} onChange={(e) => setProtein(e.target.value)} />
+            </Field>
+            <Field label="Carbs (g)">
+              <Input type="number" min={0} step={0.1} value={carbs} onChange={(e) => setCarbs(e.target.value)} />
+            </Field>
+            <Field label="Fat (g)">
+              <Input type="number" min={0} step={0.1} value={fat} onChange={(e) => setFat(e.target.value)} />
+            </Field>
+            <Button type="submit" className="sm:col-span-2 sm:w-fit">
+              Save entry
+            </Button>
+          </form>
+        </SheetContent>
+      </Sheet>
 
       <p className="text-sm text-muted-foreground">
         Today&apos;s totals: {format(totalFor("calories"))} kcal · {format(totalFor("proteinG"))} g protein ·{" "}
